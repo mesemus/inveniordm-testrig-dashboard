@@ -10,6 +10,7 @@ from invenio_testrig_dashboard import junit, parsing
 from invenio_testrig_dashboard.parsing import (
     NO_RESULT_MESSAGE,
     SUITE_CLASSNAME,
+    SUITE_MESSAGE,
     InvalidResults,
     parse_run_dir,
 )
@@ -338,6 +339,77 @@ def test_a_pending_e2e_in_an_unfinished_report_has_not_run_yet(tmp_path):
     assert suite_cases(e2e) == []
 
 
+def _with_audit(tmp_path, status: str, vulnerabilities: list[dict]):
+    write_report(tmp_path, [entry("artifacts/x", "pkg")])
+    data = json.loads((tmp_path / "data.json").read_text())
+    side = {"package": {"reference": {"package": "inveniordm-reference-repo"}}}
+    data["repository_audit"] = {
+        "artefact_dir": "artifacts/audit",
+        "has_original_junit": False,
+        "has_patched_junit": False,
+        "original": {"status": "skipped", **side},
+        "patched": {"status": status, **side},
+    }
+    data["audit_vulnerabilities"] = vulnerabilities
+    (tmp_path / "data.json").write_text(json.dumps(data))
+
+
+def test_audit_vulnerabilities_become_failing_cases(tmp_path):
+    _with_audit(
+        tmp_path,
+        "failed",
+        [
+            {
+                "package": "jinja2",
+                "version": "3.1.4",
+                "id": "GHSA-q2x7-8rv6-6q7h",
+                "aliases": ["CVE-2024-56201"],
+                "fix_versions": ["3.1.5"],
+                "description": "Sandbox breakout.",
+            },
+            {"package": "foo", "version": "1.0", "id": "PYSEC-1", "fix_versions": []},
+        ],
+    )
+
+    audit = find_package(parse_run_dir(tmp_path), "audit")
+
+    assert audit.status is PackageStatus.FAILED
+    assert audit.side == "patched"
+    assert audit.artifact_dir == "artifacts/audit"
+    assert suite_cases(audit) == []
+    jinja, foo = audit.cases
+    assert (jinja.classname, jinja.name, jinja.status) == (
+        "jinja2",
+        "GHSA-q2x7-8rv6-6q7h",
+        Status.FAILED,
+    )
+    assert jinja.message == (
+        "jinja2==3.1.4: GHSA-q2x7-8rv6-6q7h (CVE-2024-56201), fixed in: 3.1.5\n\nSandbox breakout."
+    )
+    assert foo.message == "foo==1.0: PYSEC-1, fixed in: no fix available"
+
+
+def test_a_failed_audit_without_vulnerabilities_points_to_the_log(tmp_path):
+    """pip-audit crashed, or it audited another environment: no vulnerability list."""
+    _with_audit(tmp_path, "failed", [])
+
+    audit = find_package(parse_run_dir(tmp_path), "audit")
+
+    assert audit.status is PackageStatus.FAILED
+    [case] = suite_cases(audit)
+    assert case.message == SUITE_MESSAGE
+
+
+def test_a_clean_audit_passes(tmp_path):
+    _with_audit(tmp_path, "success", [])
+
+    audit = find_package(parse_run_dir(tmp_path), "audit")
+
+    assert audit.status is PackageStatus.PASSED
+    [case] = audit.cases
+    assert case.status is Status.PASSED
+
+
 def test_absolute_artefact_dir_is_rejected(tmp_path):
     write_report(tmp_path, [entry("/etc", "pkg")])
 
@@ -395,7 +467,7 @@ def test_duplicate_package_names_are_rejected(tmp_path):
         parse_run_dir(tmp_path)
 
 
-@pytest.mark.parametrize("package", ["e2e", "repo"])
+@pytest.mark.parametrize("package", ["e2e", "repo", "audit"])
 def test_reserved_package_names_are_rejected(tmp_path, package):
     write_report(tmp_path, [entry("artifacts/a", package)])
 

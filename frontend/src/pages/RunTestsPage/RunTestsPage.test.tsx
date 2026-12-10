@@ -61,7 +61,7 @@ const RUN: RunDetail = {
       tests_total: 1,
       tests_failed: 1,
       tests_skipped: 0,
-      artifacts: { junit: '/api/junit' },
+      artifacts: { junit: '/api/junit', log: '/api/log' },
     },
   ],
 }
@@ -192,6 +192,7 @@ describe('RunTestsPage', () => {
 
     expect(await screen.findByText('AssertionError: boom')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'junit.xml' })).toHaveAttribute('href', '/api/junit')
+    expect(screen.getByRole('link', { name: 'Log' })).toHaveAttribute('href', '/api/log')
     expect(screen.getByRole('link', { name: 'Test history' })).toHaveAttribute(
       'href',
       '/test-cases/7?target=master',

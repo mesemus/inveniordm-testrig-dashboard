@@ -12,10 +12,10 @@ from typing import NamedTuple
 # "<caller> / <job>" ("verify-patches / test (pkg)") or "<job> (<matrix value>)". If testrig
 # renames a job, test_progress.py fails rather than the UI quietly showing nothing.
 _PACKAGE_JOB = re.compile(
-    r"(?:^|/ )(test|test_slow|test_repository|test_e2e)(?: \((?P<arg>[^)]*)\))?$"
+    r"(?:^|/ )(test|test_slow|test_repository|test_e2e|audit_repository)(?: \((?P<arg>[^)]*)\))?$"
 )
-# The package names parsing.py gives these two jobs (RESERVED_PACKAGE_NAMES).
-_FIXED_NAMES = {"test_repository": "repo", "test_e2e": "e2e"}
+# The package names parsing.py gives these jobs (RESERVED_PACKAGE_NAMES).
+_FIXED_NAMES = {"test_repository": "repo", "test_e2e": "e2e", "audit_repository": "audit"}
 # A conclusion that still means "this package is fine".
 _FINE_CONCLUSIONS = {"success", "skipped", "neutral"}
 MAX_NAME_LENGTH = 200

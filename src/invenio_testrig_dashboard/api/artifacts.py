@@ -23,6 +23,7 @@ MISSING_CODES = {"404", "NoSuchKey", "NotFound"}
 # e2e is the one synthetic package that testrig runs on the patched side; keep this in sync
 # with parsing._side (which chooses patched unless patched was skipped).
 E2E_PACKAGE = "e2e"
+AUDIT_PACKAGE = "audit"
 
 
 def _layout(package: PackageResult) -> tuple[str, str]:
@@ -50,6 +51,8 @@ def expected_artifacts(run_uid: uuid.UUID, package: PackageResult) -> dict[str, 
     if package.package == E2E_PACKAGE:
         paths["playwright_report"] = f"{directory}/patched_playwright-report/index.html"
         paths["server_log"] = f"{directory}/patched_server_log.log"
+    if package.package == AUDIT_PACKAGE:
+        paths["audit_json"] = f"{directory}/{side}_audit.json"
     return {
         name: f"/api/runs/{run_uid}/artifacts/{quote(path, safe='/')}"
         for name, path in paths.items()

@@ -18,7 +18,8 @@ TIMESTAMP_FORMAT = "%Y-%m-%d %H:%M:%S UTC"
 FORMAT_VERSION_V0 = 0
 MAX_PACKAGE_NAME_BYTES = 200  # indexed in package_result, so keep it Postgres-indexable
 MAX_DATA_JSON_BYTES = 50 * 1024 * 1024
-RESERVED_PACKAGE_NAMES = {"e2e", "repo"}
+RESERVED_PACKAGE_NAMES = {"e2e", "repo", "audit"}
+MAX_AUDIT_NAME_LENGTH = 200
 SUITE_CLASSNAME = "<suite>"
 SUITE_MESSAGE = "package failed but no test failed, e.g. collection error or a failing step outside pytest, see log"
 
@@ -84,6 +85,17 @@ class PackageEntry(_Model):
     patched: Side
 
 
+class AuditVulnerability(_Model):
+    """One entry of testrig's ``audit_vulnerabilities`` (pip-audit's findings)."""
+
+    package: Text = Field(min_length=1, max_length=MAX_AUDIT_NAME_LENGTH)
+    version: Text | None = None
+    id: Text = Field(min_length=1, max_length=MAX_AUDIT_NAME_LENGTH)
+    aliases: list[Text] = Field(default_factory=list)
+    fix_versions: list[Text] = Field(default_factory=list)
+    description: Text | None = None
+
+
 class DataJson(_Model):
     started_at: Text
     last_updated: Text
@@ -93,6 +105,8 @@ class DataJson(_Model):
     packages: list[PackageEntry]
     repository_e2e: PackageEntry | None = None
     repository: PackageEntry | None = None
+    repository_audit: PackageEntry | None = None
+    audit_vulnerabilities: list[AuditVulnerability] = Field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -265,8 +279,38 @@ def _read_junit_data(directory: Path, prefix: str, has_junit: bool, where: str) 
     return _JunitData(result.cases, result.duration_s, True, None)
 
 
+def _audit_cases(vulnerabilities: list[AuditVulnerability]) -> tuple[ParsedCase, ...]:
+    """One failing case per vulnerability, so the tests list, test history and alerts show them.
+
+    classname = the vulnerable package (not its version): an upgrade that keeps the vulnerability
+    stays the same test case.
+    """
+    cases = []
+    for vuln in vulnerabilities:
+        version = f"=={vuln.version}" if vuln.version else ""
+        fixed = ", ".join(vuln.fix_versions) or "no fix available"
+        aliases = f" ({', '.join(vuln.aliases)})" if vuln.aliases else ""
+        message = f"{vuln.package}{version}: {vuln.id}{aliases}, fixed in: {fixed}"
+        if vuln.description:
+            message += f"\n\n{vuln.description}"
+        cases.append(
+            ParsedCase(
+                classname=vuln.package,
+                name=vuln.id,
+                status=TestStatus.FAILED,
+                duration_s=None,
+                message=message[:MAX_MESSAGE_LENGTH],
+            )
+        )
+    return tuple(cases)
+
+
 def _build_package(
-    entry: PackageEntry, root: Path, completed: bool, name: str | None = None
+    entry: PackageEntry,
+    root: Path,
+    completed: bool,
+    name: str | None = None,
+    extra_cases: tuple[ParsedCase, ...] = (),
 ) -> ParsedPackage:
     chosen = _side(entry)
     reference = chosen.side.package.reference
@@ -282,7 +326,7 @@ def _build_package(
     junit = _read_junit_data(directory, chosen.prefix, chosen.has_junit, where)
     status, cases = _with_suite_cases(
         status,
-        junit.cases,
+        junit.cases + extra_cases,
         junit.unreadable,
         junit_name,
         NO_RESULT_MESSAGE if no_result else SUITE_MESSAGE,
@@ -350,6 +394,16 @@ def parse_run_dir(path: str | Path) -> ParsedRun:
         packages.append(_build_package(data.repository_e2e, root, data.completed, name="e2e"))
     if data.repository is not None:
         packages.append(_build_package(data.repository, root, data.completed, name="repo"))
+    if data.repository_audit is not None:
+        packages.append(
+            _build_package(
+                data.repository_audit,
+                root,
+                data.completed,
+                name="audit",
+                extra_cases=_audit_cases(data.audit_vulnerabilities),
+            )
+        )
 
     seen: set[str] = set()
     for package in packages:

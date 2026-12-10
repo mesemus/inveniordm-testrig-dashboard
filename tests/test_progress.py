@@ -54,12 +54,13 @@ def test_repository_and_e2e_jobs_get_the_names_parsing_uses():
         [
             job("verify-patches / test_repository"),
             job("verify-patches / test_e2e", conclusion="failure"),
+            job("verify-patches / audit_repository", conclusion="failure"),
         ]
     )
 
     assert progress is not None
-    assert (progress.total, progress.done) == (2, 2)
-    assert progress.failed == ("e2e",)
+    assert (progress.total, progress.done) == (3, 3)
+    assert progress.failed == ("audit", "e2e")
 
 
 def test_cancelled_counts_as_failed_and_skipped_does_not():

@@ -49,6 +49,22 @@ def test_expected_artifacts_fall_back_for_rows_without_layout():
     )
 
 
+def test_audit_links_its_log_and_pip_audit_json():
+    audit = PackageResult(
+        package="audit",
+        artifact_dir="artifacts/audit",
+        side="patched",
+        status=PackageStatus.FAILED,
+        has_junit=False,
+    )
+
+    links = expected_artifacts(uuid.uuid4(), audit)
+
+    assert links["log"].endswith("/artifacts/audit/patched_log.log")
+    assert links["audit_json"].endswith("/artifacts/audit/patched_audit.json")
+    assert "top_commits" not in links
+
+
 def test_existing_artifact_redirects_to_a_presigned_url(client, ingest_fixture):
     run = ingest_fixture("real-2026-11-13", "master", BASE)
 
