@@ -11,7 +11,7 @@ image:
   repository: cerit.io/simekmiroslav/invenio-testrig-dashboard
   # The release = pyproject.toml's version (`make bump-version` keeps this, Chart.yaml's
   # appVersion and pyproject.toml equal; tests/test_chart.py checks it). `make image` pushes it.
-  tag: "0.7.1"
+  tag: "0.8.0"
   pullPolicy: IfNotPresent
 
 # Pull secrets for a private registry (a list of {name: ...}). CERIT's Harbor needs none.
@@ -55,6 +55,43 @@ config:
       name: CESNET v14.0
       seed_repository: oarepo/oarepo-reference-repo
       runner_repository: mesemus/itd-runner
+      branch: v14.0
+      schedule: "0 0 * * *"
+      testrig_args: ["--patch-mode", "pinned"]
+      # This target's own testrig config (replaces the global one). seed_repository.git is set
+      # by dispatch from seed_repository@branch. Shown on every run: never put secrets here.
+      testrig_config:
+        # Test the exact versions locked in the seed's uv.lock, not the default branches
+        # (which already target InvenioRDM 15).
+        patch_mode: pinned
+        # oarepo (+rdm builds), patched invenio packages and invenio-cli live in the CESNET
+        # GitLab PyPI registry, not on public PyPI. Passed to every uv call testrig makes.
+        env:
+          UV_EXTRA_INDEX_URL: https://gitlab.cesnet.cz/api/v4/projects/1408/packages/pypi/simple
+          PIP_EXTRA_INDEX_URL: https://gitlab.cesnet.cz/api/v4/projects/1408/packages/pypi/simple
+        github:
+          # ccmm-* packages live in the NRP-CZ organization
+          - org: NRP-CZ
+            include: ["ccmm-.*"]
+            install: [./run.sh, venv]
+            test: [./run.sh, test]
+            extras: [tests]
+          - org: oarepo
+            include: ["oarepo-.*"]
+            exclude:
+              - oarepo-reference-repo        # the seed repository itself
+              - oarepo-invenio-typing-stubs  # type stubs only, no test suite
+            install: [./run.sh, venv]
+            test: [./run.sh, test]
+            extras: [tests]
+        seed_repository:
+          install: [./run.sh, install]
+          test: []      # no e2e: testrig defaults a missing e2e to none
+        test_timeout: 90
+    oarepo-14.0-dev:
+      name: "CESNET v14.0 [devel]"
+      seed_repository: oarepo/oarepo-reference-repo
+      runner_repository: mesemus/itd-runner
       branch: v14.0-development
       schedule: "0 4 * * *"
       testrig_args: ["--patch-mode", "pinned"]
@@ -64,6 +101,39 @@ config:
         # Test the exact versions locked in the seed's uv.lock, not the default branches
         # (which already target InvenioRDM 15).
         patch_mode: pinned
+        # oarepo (+rdm builds), patched invenio packages and invenio-cli live in the CESNET
+        # GitLab PyPI registry, not on public PyPI. Passed to every uv call testrig makes.
+        env:
+          UV_EXTRA_INDEX_URL: https://gitlab.cesnet.cz/api/v4/projects/1408/packages/pypi/simple
+          PIP_EXTRA_INDEX_URL: https://gitlab.cesnet.cz/api/v4/projects/1408/packages/pypi/simple
+        github:
+          # ccmm-* packages live in the NRP-CZ organization
+          - org: NRP-CZ
+            include: ["ccmm-.*"]
+            install: [./run.sh, venv]
+            test: [./run.sh, test]
+            extras: [tests]
+          - org: oarepo
+            include: ["oarepo-.*"]
+            exclude:
+              - oarepo-reference-repo        # the seed repository itself
+              - oarepo-invenio-typing-stubs  # type stubs only, no test suite
+            install: [./run.sh, venv]
+            test: [./run.sh, test]
+            extras: [tests]
+        seed_repository:
+          install: [./run.sh, install]
+          test: []      # no e2e: testrig defaults a missing e2e to none
+        test_timeout: 90
+    oarepo-master:
+      name: CESNET master
+      seed_repository: oarepo/oarepo-reference-repo
+      runner_repository: mesemus/itd-runner
+      branch: main
+      schedule: "0 4 * * *"
+      # This target's own testrig config (replaces the global one). seed_repository.git is set
+      # by dispatch from seed_repository@branch. Shown on every run: never put secrets here.
+      testrig_config:
         # oarepo (+rdm builds), patched invenio packages and invenio-cli live in the CESNET
         # GitLab PyPI registry, not on public PyPI. Passed to every uv call testrig makes.
         env:
