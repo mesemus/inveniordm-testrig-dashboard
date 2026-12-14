@@ -18,9 +18,9 @@ ALL_PATHS = {
     "/api/runs/{uid}/tests",
     "/api/runs/{uid}/tests/{test_case_id}",
     "/api/targets",
-    "/api/targets/{branch}/matrix",
-    "/api/targets/{branch}/runs",
-    "/api/targets/{branch}/trend",
+    "/api/targets/{code}/matrix",
+    "/api/targets/{code}/runs",
+    "/api/targets/{code}/trend",
     "/api/test-cases/{case_id}",
     "/api/test-cases/{case_id}/history",
 }

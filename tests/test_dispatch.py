@@ -37,11 +37,24 @@ from invenio_testrig_dashboard.dispatch import (
 )
 from invenio_testrig_dashboard.models import Run
 from invenio_testrig_dashboard.runs import is_run_name, run_name
-from invenio_testrig_dashboard.settings import Target as TargetConfig
+from invenio_testrig_dashboard.settings import ConfiguredTarget, Target
 from invenio_testrig_dashboard.status import RunStatus, RunTrigger
 
 NOW = datetime(2026, 11, 13, 1, 5, tzinfo=UTC)
 RUN_UID = uuid.UUID("00000000-0000-0000-0000-000000000001")
+SEED = "oarepo/invenio-rdm-seed"
+RUNNER = "oarepo/invenio-testrig-dashboard-runner"
+
+
+def configured(
+    code: str = "master", branch: str | None = None, testrig_args: list[str] | None = None
+) -> ConfiguredTarget:
+    return ConfiguredTarget(
+        code, code, SEED, RUNNER, branch or code, "0 1 * * *", True, testrig_args or []
+    )
+
+
+MASTER = configured()
 
 
 class FakeRunner:
@@ -141,7 +154,7 @@ def test_due_targets_are_created_and_dispatched(make_target, engine, session_fac
 
     summary = dispatch_tick(engine, session_factory, settings, NOW, fake)
 
-    assert summary.created_branches == ("14.x", "master")
+    assert summary.created_targets == ("14.x", "master")
     assert len(summary.dispatched_uids) == 2
     assert summary.failed_uids == ()
     assert len(fake.jobs) == 2
@@ -153,7 +166,7 @@ def test_due_targets_are_created_and_dispatched(make_target, engine, session_fac
     assert all(run.testrig_config and "seed_repository" in run.testrig_config for run in runs)
 
     for job in fake.jobs:
-        assert job.command[job.command.index("--target") + 1] == settings.runner_repository
+        assert job.command[job.command.index("--target") + 1] == RUNNER
         assert "--ignore-uv-lock" in job.command
         assert "--repository" in job.command
         assert "--config-file" not in job.command
@@ -161,10 +174,68 @@ def test_due_targets_are_created_and_dispatched(make_target, engine, session_fac
         assert settings.github_token.get_secret_value() not in " ".join(job.command)
     git_values = {config["seed_repository"]["git"] for config in fake.configs}
     assert git_values == {
-        f"{settings.seed_repository}@master",
-        f"{settings.seed_repository}@14.x",
+        f"{SEED}@master",
+        f"{SEED}@14.x",
     }
     assert all(text.startswith("# testrig built-in defaults") for text in fake.config_texts)
+
+
+def test_each_target_is_dispatched_with_its_own_repositories(
+    make_target, engine, session_factory, settings
+):
+    make_target("rdm-master", branch="master")
+    make_target(
+        "other-master",
+        branch="master",
+        seed_repository="other/seed",
+        runner_repository="other/runner",
+    )
+    configured_settings = settings.model_copy(
+        update={
+            "targets": {
+                "other-master": Target(
+                    seed_repository="other/seed",
+                    runner_repository="other/runner",
+                    branch="master",
+                    schedule="0 1 * * *",
+                    testrig_args=["--patch-mode", "pinned"],
+                )
+            }
+        }
+    )
+    fake = FakeRunner()
+
+    summary = dispatch_tick(engine, session_factory, configured_settings, NOW, fake)
+
+    assert summary.created_targets == ("other-master", "rdm-master")
+    commands = {
+        job.command[job.command.index("--repository") + 1]: job.command for job in fake.jobs
+    }
+    assert set(commands) == {f"{SEED}@master", "other/seed@master"}
+    other = commands["other/seed@master"]
+    assert other[other.index("--target") + 1] == "other/runner"
+    # testrig_args are looked up by the target's code, not its branch.
+    assert other[-2:] == ["--patch-mode", "pinned"]
+    rdm = commands[f"{SEED}@master"]
+    assert rdm[rdm.index("--target") + 1] == RUNNER
+    assert "--patch-mode" not in rdm
+
+
+def test_a_target_without_repositories_is_not_dispatched(
+    make_target, engine, session_factory, settings
+):
+    # A legacy row (migration 0007) that no configured target adopted.
+    make_target("13.x", seed_repository=None, runner_repository=None)
+    fake = FakeRunner()
+
+    summary = dispatch_tick(engine, session_factory, settings, NOW, fake)
+
+    assert fake.jobs == []
+    assert len(summary.failed_uids) == 1
+    with session_factory() as session:
+        run = session.scalars(select(Run)).one()
+    assert run.status is RunStatus.INFRA_ERROR
+    assert "no repositories" in (run.error or "")
 
 
 def test_disabled_target_is_ignored(make_target, engine, session_factory, settings):
@@ -259,7 +330,7 @@ def test_missing_testrig_executable_marks_run_infra_error(
 
 def test_github_run_url_is_stored(make_target, engine, session_factory, settings):
     make_target("master")
-    url = f"https://github.com/{settings.runner_repository}/actions/runs/123456789"
+    url = f"https://github.com/{RUNNER}/actions/runs/123456789"
     fake = FakeRunner(Result(0, f"run-id: 123456789\nrun-url: {url}\n", ""))
 
     dispatch_tick(engine, session_factory, settings, NOW, fake)
@@ -271,10 +342,10 @@ def test_github_run_url_is_stored(make_target, engine, session_factory, settings
 
 
 def test_github_run_parser_requires_exactly_one_wellformed_pair(settings):
-    url = f"https://github.com/{settings.runner_repository}/actions/runs/123456789"
+    url = f"https://github.com/{RUNNER}/actions/runs/123456789"
     valid = f"run-id: 123456789\nrun-url: {url}"
 
-    assert dispatch_module._github_run(valid, settings.runner_repository) == (
+    assert dispatch_module._github_run(valid, RUNNER) == (
         123456789,
         url,
     )
@@ -287,7 +358,7 @@ def test_github_run_parser_requires_exactly_one_wellformed_pair(settings):
         f"run-url: {url}",
         "run-id: 123456789",
     ):
-        assert dispatch_module._github_run(output, settings.runner_repository) == (None, None)
+        assert dispatch_module._github_run(output, RUNNER) == (None, None)
 
 
 def test_github_run_url_from_another_repository_is_ignored(
@@ -317,7 +388,7 @@ def test_mismatched_github_run_id_and_url_are_ignored(
     fake = FakeRunner(
         Result(
             0,
-            f"run-id: 123456789\nrun-url: https://github.com/{settings.runner_repository}/actions/runs/987654321",
+            f"run-id: 123456789\nrun-url: https://github.com/{RUNNER}/actions/runs/987654321",
             "",
         )
     )
@@ -336,7 +407,7 @@ def test_out_of_range_github_run_id_is_ignored(make_target, engine, session_fact
     fake = FakeRunner(
         Result(
             0,
-            f"run-id: {run_id}\nrun-url: https://github.com/{settings.runner_repository}/actions/runs/{run_id}",
+            f"run-id: {run_id}\nrun-url: https://github.com/{RUNNER}/actions/runs/{run_id}",
             "",
         )
     )
@@ -371,7 +442,7 @@ def test_manual_requested_run_is_dispatched_one_per_target(
 
     summary = dispatch_tick(engine, session_factory, settings, NOW, fake)
 
-    assert summary.created_branches == ()
+    assert summary.created_targets == ()
     assert len(fake.jobs) == 1
     with session_factory() as session:
         assert session.get(Run, first.id).status is RunStatus.QUEUED
@@ -392,7 +463,7 @@ def test_manual_run_does_not_count_as_a_scheduled_run(
 
     summary = dispatch_tick(engine, session_factory, settings, NOW, fake)
 
-    assert summary.created_branches == ("master",)
+    assert summary.created_targets == ("master",)
 
 
 def test_dry_run_changes_nothing(make_target, engine, session_factory, settings):
@@ -401,8 +472,8 @@ def test_dry_run_changes_nothing(make_target, engine, session_factory, settings)
 
     summary = dispatch_tick(engine, session_factory, settings, NOW, fake, dry_run=True)
 
-    assert summary.due_branches == ("master",)
-    assert summary.created_branches == ()
+    assert summary.due_targets == ("master",)
+    assert summary.created_targets == ()
     assert summary.dispatched_uids == ()
     assert fake.jobs == []
     with session_factory() as session:
@@ -425,7 +496,7 @@ def test_dry_run_lists_existing_requested_runs(
 
     summary = dispatch_tick(engine, session_factory, settings, NOW, fake, dry_run=True)
 
-    assert summary.due_branches == ()
+    assert summary.due_targets == ()
     assert summary.dispatched_uids == (str(requested.uid),)
     assert fake.jobs == []
 
@@ -442,18 +513,19 @@ def test_advisory_lock_prevents_a_second_tick(make_target, engine, session_facto
             connection.execute(select(func.pg_advisory_unlock(DISPATCH_LOCK_KEY)))
 
     assert summary.busy is True
-    assert summary.created_branches == ()
+    assert summary.created_targets == ()
     assert fake.jobs == []
     with session_factory() as session:
         assert session.scalar(select(func.count()).select_from(Run)) == 0
 
 
 def test_command_uses_repository_override_without_custom_config(settings, tmp_path):
-    text = render_testrig_config(settings, "master")
-    command = build_testrig_command(settings, tmp_path / "testrig.yaml", "master", RUN_UID)
+    text = render_testrig_config(settings, MASTER)
+    command = build_testrig_command(settings, tmp_path / "testrig.yaml", MASTER, RUN_UID)
 
     assert text.startswith("# testrig built-in defaults")
-    assert command[command.index("--repository") + 1] == f"{settings.seed_repository}@master"
+    assert command[command.index("--target") + 1] == RUNNER
+    assert command[command.index("--repository") + 1] == f"{SEED}@master"
     assert command[command.index("--name") + 1] == f"master-{RUN_UID}"
     assert "--non-interactive" in command
     assert "--overwrite-testrig-file" in command
@@ -461,22 +533,26 @@ def test_command_uses_repository_override_without_custom_config(settings, tmp_pa
 
 
 def test_command_appends_the_targets_testrig_args(settings, tmp_path):
-    configured = settings.model_copy(
-        update={
-            "targets": [
-                TargetConfig(branch="master", schedule="0 1 * * *"),
-                TargetConfig(
-                    branch="v14.0", schedule="0 2 * * *", testrig_args=["--patch-mode", "pinned"]
-                ),
-            ]
-        }
-    )
+    v14 = configured("rdm-14", "v14.0", ["--patch-mode", "pinned"])
 
-    pinned = build_testrig_command(configured, tmp_path / "testrig.yaml", "v14.0", RUN_UID)
-    default = build_testrig_command(configured, tmp_path / "testrig.yaml", "master", RUN_UID)
+    pinned = build_testrig_command(settings, tmp_path / "testrig.yaml", v14, RUN_UID)
+    default = build_testrig_command(settings, tmp_path / "testrig.yaml", MASTER, RUN_UID)
 
     assert pinned[-2:] == ["--patch-mode", "pinned"]
+    # testrig's --name is the branch (the GitHub run title), not the target name.
+    assert pinned[pinned.index("--name") + 1] == f"v14.0-{RUN_UID}"
     assert "--patch-mode" not in default
+
+
+def test_command_uses_the_targets_own_repositories(settings, tmp_path):
+    other = ConfiguredTarget(
+        "other", "Other", "other/seed", "other/runner", "main", "0 1 * * *", True, []
+    )
+
+    command = build_testrig_command(settings, tmp_path / "testrig.yaml", other, RUN_UID)
+
+    assert command[command.index("--target") + 1] == "other/runner"
+    assert command[command.index("--repository") + 1] == "other/seed@main"
 
 
 def test_command_uses_config_file_with_custom_config(settings, tmp_path):
@@ -484,11 +560,11 @@ def test_command_uses_config_file_with_custom_config(settings, tmp_path):
         update={"testrig_config": {"github": [], "seed_repository": {}}}
     )
 
-    config = build_testrig_config(configured, "master")
-    text = render_testrig_config(configured, "master")
-    command = build_testrig_command(configured, tmp_path / "testrig.yaml", "master", RUN_UID)
+    config = build_testrig_config(configured, MASTER)
+    text = render_testrig_config(configured, MASTER)
+    command = build_testrig_command(configured, tmp_path / "testrig.yaml", MASTER, RUN_UID)
 
-    assert config["seed_repository"]["git"] == f"{configured.seed_repository}@master"
+    assert config["seed_repository"]["git"] == f"{SEED}@master"
     assert not text.startswith("# testrig built-in defaults")
     assert "--config-file" in command
     assert "--repository" not in command
@@ -575,7 +651,7 @@ def test_command_pins_the_github_workflow_to_the_installed_testrig(settings, tmp
     )
     pinned = dispatch_module.testrig_ref()
     for current in (settings, configured):
-        command = build_testrig_command(current, tmp_path / "testrig.yaml", "master", RUN_UID)
+        command = build_testrig_command(current, tmp_path / "testrig.yaml", MASTER, RUN_UID)
 
         # The venv's own console script: nothing is downloaded at dispatch time.
         assert command[0] == dispatch_module.TESTRIG_EXECUTABLE
@@ -881,7 +957,7 @@ def test_runs_that_got_past_dispatch_are_not_retried(
 
     summary = dispatch_tick(engine, session_factory, settings, NOW, fake)
 
-    assert summary.created_branches == ()
+    assert summary.created_targets == ()
     assert fake.jobs == []
 
 
@@ -973,7 +1049,7 @@ def test_sigterm_becomes_a_normal_exit():
 
 
 def test_command_never_lets_testrig_create_the_runner_repository(settings, tmp_path):
-    command = build_testrig_command(settings, tmp_path / "testrig.yaml", "master", uuid.uuid4())
+    command = build_testrig_command(settings, tmp_path / "testrig.yaml", MASTER, uuid.uuid4())
 
     assert "--no-create-repository" in command
 

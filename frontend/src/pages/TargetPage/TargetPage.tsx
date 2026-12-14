@@ -6,7 +6,14 @@ import { useNavigate, useParams } from 'react-router'
 
 import { isNotFound } from '../../api/client'
 import type { RunListItem } from '../../api/hooks'
-import { REFRESH_MS, isActive, isActiveStatus, useRuns, useTargets } from '../../api/hooks'
+import {
+  REFRESH_MS,
+  isActive,
+  isActiveStatus,
+  targetSource,
+  useRuns,
+  useTargets,
+} from '../../api/hooks'
 import { clip, durationLabel, testCounts } from '../../components/format'
 import { CLICKABLE_ROWS_SX, rowActivation } from '../../components/grid'
 import { PageError, PageLoading } from '../../components/PageState'
@@ -133,7 +140,7 @@ function RunsTab({
 }
 
 export function TargetPage() {
-  const { branch = '' } = useParams()
+  const { code = '' } = useParams()
   const { get, update } = useQueryParams()
   const tabParam = get('tab')
   const tab: TabValue = TABS.includes(tabParam as TabValue) ? (tabParam as TabValue) : 'runs'
@@ -141,18 +148,19 @@ export function TargetPage() {
 
   // Both queries must refresh: polling with a stale latest_run.status would never stop.
   const targets = useTargets({
-    refetchInterval: (query) => (isActive(query.state.data, branch) ? REFRESH_MS : false),
-    refetchOnWindowFocus: (query) => isActive(query.state.data, branch),
+    refetchInterval: (query) => (isActive(query.state.data, code) ? REFRESH_MS : false),
+    refetchOnWindowFocus: (query) => isActive(query.state.data, code),
   })
-  const active = !targets.error && isActive(targets.data, branch)
+  const active = !targets.error && isActive(targets.data, code)
+  const target = targets.data?.find((item) => item.code === code)
   // The runs query also polls while one of its own rows is active. Otherwise, if the targets
   // query sees the run finish first, `active` turns false before the table ever fetched the
   // final status, and the table freezes showing `running`.
   const runs = useRuns(
-    branch,
+    code,
     { page, pageSize },
     {
-      enabled: branch !== '' && tab === 'runs',
+      enabled: code !== '' && tab === 'runs',
       refetchInterval: (query) =>
         active || rowsActive(query.state.data?.items) ? REFRESH_MS : false,
       refetchOnWindowFocus: (query) => active || rowsActive(query.state.data?.items),
@@ -168,7 +176,8 @@ export function TargetPage() {
     <>
       <PageHeader
         breadcrumbs={[{ label: 'Targets', to: '/' }]}
-        title={branch}
+        title={target?.name ?? code}
+        subtitle={target ? targetSource(target) : undefined}
         actions={
           <>
             <RefreshCountdown
@@ -176,7 +185,7 @@ export function TargetPage() {
               dataUpdatedAt={runs.dataUpdatedAt}
               isFetching={runs.isFetching}
             />
-            <RerunButton branch={branch} />
+            <RerunButton target={code} name={target?.name} />
           </>
         }
       />
@@ -197,12 +206,12 @@ export function TargetPage() {
       )}
       {tab === 'matrix' && (
         <Suspense fallback={<PageLoading />}>
-          <MatrixTab branch={branch} />
+          <MatrixTab target={code} />
         </Suspense>
       )}
       {tab === 'trend' && (
         <Suspense fallback={<PageLoading />}>
-          <TrendTab branch={branch} />
+          <TrendTab target={code} />
         </Suspense>
       )}
     </>

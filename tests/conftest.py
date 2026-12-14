@@ -19,6 +19,9 @@ from invenio_testrig_dashboard.status import RunStatus, RunTrigger
 from invenio_testrig_dashboard.storage import make_s3_client
 
 FIXTURES = Path(__file__).parent / "fixtures" / "runs"
+SEED_REPOSITORY = "oarepo/invenio-rdm-seed"
+RUNNER_REPOSITORY = "oarepo/invenio-testrig-dashboard-runner"
+
 
 # The real value comes from the installed testrig (dispatch.testrig_ref()); fixture rows
 # only need a value for a NOT NULL column.
@@ -48,8 +51,7 @@ def _isolate_environment(tmp_path, monkeypatch):
 @pytest.fixture
 def settings() -> Settings:
     return Settings(
-        seed_repository="oarepo/invenio-rdm-seed",
-        runner_repository="oarepo/invenio-testrig-dashboard-runner",
+        targets={},
         s3_bucket="invenio-testrig-dashboard-test",
         s3_backup_bucket="invenio-testrig-dashboard-db-backup-test",
         s3_endpoint_url="http://localhost:29000",
@@ -163,14 +165,28 @@ def s3(settings):
 def make_target(session, session_factory: sessionmaker[Session]):
     # Depends on `session` so every test that creates targets starts and ends with empty tables.
     def create(
-        branch: str = "master",
+        code: str = "master",
         schedule: str = "0 1 * * *",
         enabled: bool = True,
+        *,
+        name: str | None = None,
+        branch: str | None = None,
+        seed_repository: str | None = SEED_REPOSITORY,
+        runner_repository: str | None = RUNNER_REPOSITORY,
     ) -> Target:
+        """A target row; the name and branch default to the code."""
         with session_factory() as session, session.begin():
-            target = session.scalar(select(Target).where(Target.branch == branch))
+            target = session.scalar(select(Target).where(Target.code == code))
             if target is None:
-                target = Target(branch=branch, schedule=schedule, enabled=enabled)
+                target = Target(
+                    code=code,
+                    name=name or code,
+                    branch=branch or code,
+                    seed_repository=seed_repository,
+                    runner_repository=runner_repository,
+                    schedule=schedule,
+                    enabled=enabled,
+                )
                 session.add(target)
                 session.flush()
             else:

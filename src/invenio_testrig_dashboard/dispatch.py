@@ -30,7 +30,7 @@ from .db import try_advisory_lock
 from .github import MAX_GH_RUN_ID
 from .models import Run, Target
 from .runs import mark_infra_error, run_name, short_error
-from .settings import Settings
+from .settings import ConfiguredTarget, Settings
 from .status import RunStatus, RunTrigger
 
 log = logging.getLogger(__name__)
@@ -101,8 +101,9 @@ TestrigRunner = Callable[[TestrigJob], TestrigResult]
 
 @dataclass(frozen=True)
 class DispatchSummary:
-    due_branches: tuple[str, ...] = ()
-    created_branches: tuple[str, ...] = ()
+    # Target codes.
+    due_targets: tuple[str, ...] = ()
+    created_targets: tuple[str, ...] = ()
     dispatched_uids: tuple[str, ...] = ()
     failed_uids: tuple[str, ...] = ()
     busy: bool = False
@@ -157,12 +158,12 @@ class RunRequestRejected(Exception):
 def request_run(
     session_factory: sessionmaker[Session],
     settings: Settings,
-    branch: str,
+    code: str,
     triggered_by: str,
     now: datetime,
     dry_run: bool = False,
 ) -> uuid.UUID | None:
-    """Request a manual run of ``branch``; the next dispatch tick starts it.
+    """Request a manual run of the target ``code``; the next dispatch tick starts it.
 
     The one way to ask for an unscheduled run (``itd dispatch <target>`` now, the re-run
     button). Manual runs ignore the schedule and don't count toward the
@@ -171,14 +172,14 @@ def request_run(
     """
     with session_factory() as session, session.begin():
         target = session.execute(
-            select(Target.id, Target.enabled).where(Target.branch == branch).with_for_update()
+            select(Target.id, Target.enabled).where(Target.code == code).with_for_update()
         ).one_or_none()
         if target is None:
             raise RunRequestRejected(
-                f"unknown target {branch!r} (run migrate-and-sync?)", kind="unknown"
+                f"unknown target {code!r} (run migrate-and-sync?)", kind="unknown"
             )
         if not target.enabled:
-            raise RunRequestRejected(f"target {branch!r} is disabled", kind="disabled")
+            raise RunRequestRejected(f"target {code!r} is disabled", kind="disabled")
         active = session.execute(
             select(Run.uid, Run.status, Run.dispatched_at, Run.created_at)
             .where(Run.target_id == target.id, Run.status.in_(ACTIVE_STATUSES))
@@ -189,7 +190,7 @@ def request_run(
             reference = active.dispatched_at or active.created_at
             lost_at = reference + timedelta(hours=settings.lost_after_hours)
             raise RunRequestRejected(
-                f"target {branch!r} already has an active run {active.uid}",
+                f"target {code!r} already has an active run {active.uid}",
                 kind="active",
                 active=_ActiveRun(
                     active.uid, active.status, active.dispatched_at, active.created_at, lost_at
@@ -219,8 +220,32 @@ class _RequestedRun(NamedTuple):
 
 
 class _TargetInfo(NamedTuple):
+    code: str
+    name: str
     branch: str
+    seed_repository: str | None
+    runner_repository: str | None
+    schedule: str
     enabled: bool
+
+    def configured(self, settings: Settings) -> ConfiguredTarget | None:
+        """What to dispatch: the synced row, plus the config's testrig_args (not stored).
+
+        None when the row has no repositories (a legacy target no configured target adopted).
+        """
+        if self.seed_repository is None or self.runner_repository is None:
+            return None
+        configured = settings.target(self.code)
+        return ConfiguredTarget(
+            code=self.code,
+            name=self.name,
+            branch=self.branch,
+            schedule=self.schedule,
+            enabled=self.enabled,
+            testrig_args=configured.testrig_args if configured is not None else [],
+            seed_repository=self.seed_repository,
+            runner_repository=self.runner_repository,
+        )
 
 
 class ScheduledAttempt(NamedTuple):
@@ -256,7 +281,11 @@ def is_due(
     return len(since_fire) < MAX_DISPATCH_ATTEMPTS
 
 
-def build_testrig_config(settings: Settings, branch: str) -> dict[str, Any]:
+def _seed(target: ConfiguredTarget) -> str:
+    return f"{target.seed_repository}@{target.branch}"
+
+
+def build_testrig_config(settings: Settings, target: ConfiguredTarget) -> dict[str, Any]:
     """The effective testrig config for one run: base config with the seed overridden."""
     base = settings.testrig_config if settings.testrig_config is not None else {}
     config = copy.deepcopy(base)
@@ -264,26 +293,26 @@ def build_testrig_config(settings: Settings, branch: str) -> dict[str, Any]:
     if not isinstance(seed, dict):
         seed = {}
         config["seed_repository"] = seed
-    seed["git"] = f"{settings.seed_repository}@{branch}"
+    seed["git"] = _seed(target)
     return config
 
 
-def render_testrig_config(settings: Settings, branch: str) -> str:
+def render_testrig_config(settings: Settings, target: ConfiguredTarget) -> str:
     """The YAML stored on the run. The header records the default-config mode honestly."""
-    text = yaml.safe_dump(build_testrig_config(settings, branch), sort_keys=False)
+    text = yaml.safe_dump(build_testrig_config(settings, target), sort_keys=False)
     return DEFAULT_CONFIG_HEADER + text if settings.testrig_config is None else text
 
 
 def build_testrig_command(
-    settings: Settings, config_path: Path, branch: str, run_uid: uuid.UUID
+    settings: Settings, config_path: Path, target: ConfiguredTarget, run_uid: uuid.UUID
 ) -> list[str]:
     command = [
         TESTRIG_EXECUTABLE,
         "github",
         "--target",
-        settings.runner_repository,
+        target.runner_repository,
         "--name",
-        run_name(branch, run_uid),
+        run_name(target.branch, run_uid),
         "--non-interactive",
         # The token is tied to one existing runner repository: a missing (or inaccessible)
         # repository must fail the dispatch, never make testrig create a new public one.
@@ -303,11 +332,8 @@ def build_testrig_command(
     else:
         # testrig does not merge a partial config with its defaults. --repository
         # overrides the seed on top of the built-in default config instead.
-        command += ["--repository", f"{settings.seed_repository}@{branch}"]
-    for target in settings.targets:
-        if target.branch == branch:
-            command += target.testrig_args
-    return command
+        command += ["--repository", _seed(target)]
+    return command + target.testrig_args
 
 
 def default_run_testrig(job: TestrigJob) -> TestrigResult:
@@ -432,12 +458,12 @@ def dispatch_tick(
     run_testrig: TestrigRunner | None = None,
     dry_run: bool = False,
     clock: Clock | None = None,
-    only_branch: str | None = None,
+    only_target: str | None = None,
 ) -> DispatchSummary:
     """One dispatch tick, serialized by an advisory lock held on its own connection.
 
     ``now`` decides what is due; ``clock`` timestamps each dispatch when it happens
-    (a tick can take a while, so they differ). ``only_branch`` limits the tick to one
+    (a tick can take a while, so they differ). ``only_target`` (a code) limits the tick to one
     target (``itd dispatch <target>``): other targets are neither created nor dispatched.
     """
     runner = run_testrig or default_run_testrig
@@ -445,7 +471,7 @@ def dispatch_tick(
         if not locked:
             log.warning("dispatch: another tick is running, skipping")
             return DispatchSummary(busy=True)
-        return _tick(session_factory, settings, now, runner, dry_run, clock or utc_now, only_branch)
+        return _tick(session_factory, settings, now, runner, dry_run, clock or utc_now, only_target)
 
 
 def _tick(
@@ -455,7 +481,7 @@ def _tick(
     run_testrig: TestrigRunner,
     dry_run: bool,
     clock: Clock,
-    only_branch: str | None = None,
+    only_target: str | None = None,
 ) -> DispatchSummary:
     with session_factory() as session:
         targets = _targets(session)
@@ -463,13 +489,13 @@ def _tick(
         requested = _requested_runs(session)
         blocked = _blocked_targets(session)
 
-    if only_branch is not None:
-        due = [target_id for target_id in due if targets[target_id].branch == only_branch]
-        requested = [run for run in requested if targets[run.target_id].branch == only_branch]
+    if only_target is not None:
+        due = [target_id for target_id in due if targets[target_id].code == only_target]
+        requested = [run for run in requested if targets[run.target_id].code == only_target]
 
     if dry_run:
         return DispatchSummary(
-            due_branches=tuple(targets[target_id].branch for target_id in due),
+            due_targets=tuple(targets[target_id].code for target_id in due),
             dispatched_uids=tuple(
                 str(run.uid)
                 for run in _candidates(requested, blocked)
@@ -477,14 +503,14 @@ def _tick(
             ),
         )
 
-    created = tuple(targets[target_id].branch for target_id in due)
+    created = tuple(targets[target_id].code for target_id in due)
     _create_scheduled_runs(session_factory, settings, due, now)
 
     with session_factory() as session:
         requested = _requested_runs(session)
         blocked = _blocked_targets(session)
-    if only_branch is not None:
-        requested = [run for run in requested if targets[run.target_id].branch == only_branch]
+    if only_target is not None:
+        requested = [run for run in requested if targets[run.target_id].code == only_target]
 
     dispatched: list[str] = []
     failed: list[str] = []
@@ -498,7 +524,17 @@ def _tick(
             mark_infra_error(session_factory, run.id, "target disabled before dispatch", settings)
             failed.append(str(run.uid))
             continue
-        status = _dispatch_run(session_factory, settings, run, target.branch, clock, run_testrig)
+        configured = target.configured(settings)
+        if configured is None:
+            mark_infra_error(
+                session_factory,
+                run.id,
+                "target has no repositories (run migrate-and-sync)",
+                settings,
+            )
+            failed.append(str(run.uid))
+            continue
+        status = _dispatch_run(session_factory, settings, run, configured, clock, run_testrig)
         if status is RunStatus.QUEUED:
             dispatched.append(str(run.uid))
         elif status is RunStatus.INFRA_ERROR:
@@ -511,20 +547,31 @@ def _tick(
         log.exception("dispatch: stale-target check failed")
 
     return DispatchSummary(
-        due_branches=created,
-        created_branches=created,
+        due_targets=created,
+        created_targets=created,
         dispatched_uids=tuple(dispatched),
         failed_uids=tuple(failed),
     )
 
 
 def _targets(session: Session) -> dict[int, _TargetInfo]:
-    rows = session.execute(select(Target.id, Target.branch, Target.enabled))
-    return {row.id: _TargetInfo(row.branch, row.enabled) for row in rows}
+    rows = session.execute(
+        select(
+            Target.id,
+            Target.code,
+            Target.name,
+            Target.branch,
+            Target.seed_repository,
+            Target.runner_repository,
+            Target.schedule,
+            Target.enabled,
+        )
+    )
+    return {row.id: _TargetInfo(*row[1:]) for row in rows}
 
 
 def _due_targets(session: Session, targets: dict[int, _TargetInfo], now: datetime) -> list[int]:
-    """Enabled targets whose schedule is due, ordered by branch."""
+    """Enabled targets whose schedule is due, ordered by code."""
     schedules = dict(
         session.execute(select(Target.id, Target.schedule).where(Target.enabled.is_(True))).all()
     )
@@ -541,7 +588,7 @@ def _due_targets(session: Session, targets: dict[int, _TargetInfo], now: datetim
             now,
         )
     ]
-    return sorted(due, key=lambda target_id: targets[target_id].branch)
+    return sorted(due, key=lambda target_id: targets[target_id].code)
 
 
 def _recent_scheduled_attempts(session: Session, target_id: int) -> list[ScheduledAttempt]:
@@ -637,12 +684,12 @@ def _dispatch_run(
     session_factory: sessionmaker[Session],
     settings: Settings,
     run: _RequestedRun,
-    branch: str,
+    target: ConfiguredTarget,
     clock: Clock,
     run_testrig: TestrigRunner,
 ) -> RunStatus | None:
     """Claim and dispatch one run; returns its status, or None if someone else claimed it."""
-    config_yaml = render_testrig_config(settings, branch)
+    config_yaml = render_testrig_config(settings, target)
     if not _claim(session_factory, run.id, config_yaml, clock()):
         log.warning("run %s: no longer requested, skipping", run.uid)
         return None
@@ -655,7 +702,7 @@ def _dispatch_run(
         config_path = Path(tmp) / "testrig.yaml"
         config_path.write_text(config_yaml, encoding="utf-8")
         job = TestrigJob(
-            command=build_testrig_command(settings, config_path, branch, run.uid),
+            command=build_testrig_command(settings, config_path, target, run.uid),
             config_path=config_path,
             env=_testrig_env(settings),
             cwd=Path(tmp),  # removed with everything testrig cloned when this block ends
@@ -677,7 +724,7 @@ def _dispatch_run(
         return fail(f"testrig exited with {result.returncode}: {_stderr_tail(result.stderr)}")
 
     gh_run_id, gh_run_url = _github_run(
-        result.stdout + "\n" + result.stderr, settings.runner_repository
+        result.stdout + "\n" + result.stderr, target.runner_repository
     )
     if gh_run_id is not None:
         with session_factory() as session, session.begin():
@@ -686,7 +733,7 @@ def _dispatch_run(
                 .where(Run.id == run.id)
                 .values(gh_run_id=gh_run_id, gh_run_url=gh_run_url)
             )
-    log.info("run %s (%s) dispatched", run.uid, branch)
+    log.info("run %s (%s) dispatched", run.uid, target.code)
     return RunStatus.QUEUED
 
 

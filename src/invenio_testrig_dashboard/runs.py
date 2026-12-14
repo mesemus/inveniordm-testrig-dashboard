@@ -111,7 +111,7 @@ def mark_infra_error(
             )
         )
         run = session.execute(
-            select(Run.uid, Target.branch)
+            select(Run.uid, Target.code)
             .join(Target, Target.id == Run.target_id)
             .where(Run.id == run_id)
         ).one_or_none()
@@ -120,6 +120,6 @@ def mark_infra_error(
         # One hook for every failure transition: dispatch, store_run, and lost runs all arrive here.
         # Alerting must never escape failure recording, or ingest would record a second error.
         try:
-            alerts.run_failed_alert(session_factory, settings, run.uid, run.branch, status, error)
+            alerts.run_failed_alert(session_factory, settings, run.uid, run.code, status, error)
         except Exception:
             log.exception("run %s: the %s ops alert failed", run_id, status.value)

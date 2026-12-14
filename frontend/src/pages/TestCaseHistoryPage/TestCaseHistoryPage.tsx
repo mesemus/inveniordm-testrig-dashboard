@@ -39,15 +39,15 @@ function TestCaseContent({ caseId }: { caseId: number }) {
   const targetsQuery = useTargets()
   const targetParam = get('target') ?? ''
   const defaultTarget =
-    targetsQuery.data?.find((target) => target.enabled)?.branch ??
-    targetsQuery.data?.[0]?.branch ??
+    targetsQuery.data?.find((target) => target.enabled)?.code ??
+    targetsQuery.data?.[0]?.code ??
     ''
   const target = targetParam || defaultTarget
-  const targetBranches = (targetsQuery.data ?? []).map((item) => item.branch)
+  const targetCodes = (targetsQuery.data ?? []).map((item) => item.code)
   const targetOptions =
-    target !== '' && !targetBranches.includes(target)
-      ? [...targetBranches, target]
-      : targetBranches
+    target !== '' && !targetCodes.includes(target) ? [...targetCodes, target] : targetCodes
+  const targetName = (code: string) =>
+    targetsQuery.data?.find((item) => item.code === code)?.name ?? code
 
   const testCase = useTestCase(caseId)
   const history = useTestCaseHistory(caseId, target, 50)
@@ -78,7 +78,7 @@ function TestCaseContent({ caseId }: { caseId: number }) {
         breadcrumbs={[
           { label: 'Targets', to: '/' },
           ...(target
-            ? [{ label: target, to: `/targets/${encodeURIComponent(target)}` }]
+            ? [{ label: targetName(target), to: `/targets/${encodeURIComponent(target)}` }]
             : []),
         ]}
         title={detail.name}
@@ -106,9 +106,9 @@ function TestCaseContent({ caseId }: { caseId: number }) {
           onChange={(event) => update({ target: event.target.value })}
           sx={{ minWidth: 200 }}
         >
-          {(targetOptions ?? []).map((branch) => (
-            <MenuItem key={branch} value={branch}>
-              {branch}
+          {(targetOptions ?? []).map((code) => (
+            <MenuItem key={code} value={code}>
+              {targetName(code)}
             </MenuItem>
           ))}
         </TextField>

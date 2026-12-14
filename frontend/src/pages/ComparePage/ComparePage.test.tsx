@@ -29,6 +29,9 @@ const PREVIOUS = '00000000-0000-0000-0000-000000000003'
 
 const HEAD_RUN: RunDetail = {
   uid: HEAD,
+  target_code: 'master',
+  target_name: 'master',
+  seed_repository: 'oarepo/seed',
   branch: 'master',
   status: 'completed',
   trigger: 'schedule',

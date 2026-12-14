@@ -9,7 +9,7 @@ from ..history import NEWEST_FIRST, completed_runs
 from ..models import PackageResult, Run, Target
 from ..status import RunStatus
 from .deps import SessionDep, target_or_404
-from .pagination import Branch, Page, PageNumber, PageSize, paginate
+from .pagination import Page, PageNumber, PageSize, TargetCode, paginate
 from .schemas import (
     MatrixOut,
     MatrixPackage,
@@ -52,12 +52,23 @@ def _latest_runs(session, completed_only: bool) -> dict[int, RunSummary]:
 @router.get("/targets", response_model=list[TargetOut])
 def list_targets(session: SessionDep) -> list[TargetOut]:
     targets = session.execute(
-        select(Target.id, Target.branch, Target.enabled, Target.schedule).order_by(Target.branch)
+        select(
+            Target.id,
+            Target.code,
+            Target.name,
+            Target.seed_repository,
+            Target.branch,
+            Target.enabled,
+            Target.schedule,
+        ).order_by(Target.code)
     ).all()
     latest = _latest_runs(session, completed_only=False)
     completed = _latest_runs(session, completed_only=True)
     return [
         TargetOut(
+            code=target.code,
+            name=target.name,
+            seed_repository=target.seed_repository,
             branch=target.branch,
             enabled=target.enabled,
             schedule=target.schedule,
@@ -68,15 +79,15 @@ def list_targets(session: SessionDep) -> list[TargetOut]:
     ]
 
 
-@router.get("/targets/{branch}/runs", response_model=Page[RunListItem])
+@router.get("/targets/{code}/runs", response_model=Page[RunListItem])
 def target_runs(
-    branch: Branch,
+    code: TargetCode,
     session: SessionDep,
     page: PageNumber = 0,
     page_size: PageSize = 50,
     status: Annotated[list[RunStatus] | None, Query()] = None,
 ) -> Page[RunListItem]:
-    target = target_or_404(session, branch)
+    target = target_or_404(session, code)
     stmt = select(
         Run.uid,
         Run.status,
@@ -108,13 +119,13 @@ def target_runs(
     )
 
 
-@router.get("/targets/{branch}/matrix", response_model=MatrixOut)
+@router.get("/targets/{code}/matrix", response_model=MatrixOut)
 def target_matrix(
-    branch: Branch,
+    code: TargetCode,
     session: SessionDep,
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
 ) -> MatrixOut:
-    target = target_or_404(session, branch)
+    target = target_or_404(session, code)
     runs = session.execute(
         completed_runs(target.id, Run.id, Run.uid, Run.created_at).limit(limit)
     ).all()
@@ -142,13 +153,13 @@ def target_matrix(
     )
 
 
-@router.get("/targets/{branch}/trend", response_model=list[TrendPoint])
+@router.get("/targets/{code}/trend", response_model=list[TrendPoint])
 def target_trend(
-    branch: Branch,
+    code: TargetCode,
     session: SessionDep,
     limit: Annotated[int, Query(ge=1, le=365)] = 90,
 ) -> list[TrendPoint]:
-    target = target_or_404(session, branch)
+    target = target_or_404(session, code)
     duration = func.extract("epoch", Run.finished_at - Run.started_at).label("duration_s")
     rows = session.execute(
         completed_runs(

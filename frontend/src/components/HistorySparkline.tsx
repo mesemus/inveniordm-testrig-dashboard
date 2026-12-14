@@ -9,9 +9,9 @@ const MAX_BARS = 20
 const BAR_SLOT_PX = 8
 
 /** The last 20 completed runs as bars: red = failing count (log scale), short green = passed. */
-export function HistorySparkline({ branch }: { branch: string }) {
+export function HistorySparkline({ target }: { target: string }) {
   const { colorScheme } = useColorScheme()
-  const { data, isLoading, isError } = useTrend(branch, MAX_BARS)
+  const { data, isLoading, isError } = useTrend(target, MAX_BARS)
 
   if (isLoading || isError || !data) {
     return <Dash />

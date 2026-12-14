@@ -33,12 +33,20 @@ existingSecret: invenio-testrig-dashboard
 # as config.example.yaml; every ITD_* env variable overrides the matching key.
 # NEVER put secrets here: a ConfigMap is readable by everyone with access to the namespace.
 config:
-  seed_repository: oarepo/inveniordm-reference-repo
-  runner_repository: mesemus/itd-runner
+  # Tested targets by code: the identity in URLs, `dispatch <code>` and alerts (changing a code
+  # starts a new history; the name can change freely).
   targets:
-    - branch: master
+    rdm-master:
+      name: InvenioRDM master
+      seed_repository: oarepo/inveniordm-reference-repo
+      runner_repository: mesemus/itd-runner
+      branch: master
       schedule: "0 1 * * *"
-    - branch: "v14.0"
+    rdm-14.0:
+      name: InvenioRDM v14.0
+      seed_repository: oarepo/inveniordm-reference-repo
+      runner_repository: mesemus/itd-runner
+      branch: "v14.0"
       schedule: "0 2 * * *"
       # Extra `invenio-testrig github` options (see `invenio-testrig github --help`).
       testrig_args: ["--patch-mode", "pinned"]

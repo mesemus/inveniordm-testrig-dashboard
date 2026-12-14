@@ -68,7 +68,10 @@ pushes.
 
 - **Non-secret settings** (targets, maintainers, schedules, retention): edit `config:` in `values.yaml`, commit,
   `helm upgrade … --reset-values`. The web and scheduler pods restart by themselves (config
-  checksum). Target changes are synced by the migrate initContainer. Job schedules and timeouts are the `dispatch`,
+  checksum). Target changes are synced by the migrate initContainer. Targets are identified by their code (the key
+  under `targets:`): changing a code starts a new history (the old target is kept, disabled); the `name` can change
+  freely. A new `runner_repository` must be added
+  to the GitHub token's repository access first. Job schedules and timeouts are the `dispatch`,
   `ingest` and `backup` sections of `values.yaml`; the chart renders them into the scheduler's crontab.
 - **Validate locally first.** Copy the `config:` block to a file and run
   `ITD_CONFIG_FILE=<file> uv run invenio-testrig-dashboard check-config` (with `.env` for the secrets).
@@ -134,7 +137,7 @@ kubectl -n $N exec deploy/itd-invenio-testrig-dashboard-scheduler -- invenio-tes
   what it would do, run `kubectl -n $N exec deploy/itd-invenio-testrig-dashboard-web -c web --
   invenio-testrig-dashboard dispatch --dry-run`.
 - **One target now:** use "Re-run now" in the UI (maintainers only), or
-  `kubectl -n $N exec deploy/itd-invenio-testrig-dashboard-web -c web -- invenio-testrig-dashboard dispatch <branch>`.
+  `kubectl -n $N exec deploy/itd-invenio-testrig-dashboard-web -c web -- invenio-testrig-dashboard dispatch <target code>`.
 - **Pause/resume scheduled dispatching:** set `dispatch.enabled: false/true` in `values.yaml` and upgrade; the line
   leaves or rejoins the crontab. To pause *all* background jobs until the next upgrade:
   `kubectl -n $N scale deploy/itd-invenio-testrig-dashboard-scheduler --replicas=0`.

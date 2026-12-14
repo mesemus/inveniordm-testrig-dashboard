@@ -18,9 +18,23 @@ from invenio_testrig_dashboard.github import GitHub
 from invenio_testrig_dashboard.models import PackageResult, Run, Target, TestResult
 from invenio_testrig_dashboard.status import RunStatus, RunTrigger
 
+SEED = "oarepo/invenio-rdm-seed"
+RUNNER = "oarepo/invenio-testrig-dashboard-runner"
+
+
+def targets(**by_code: dict) -> str:
+    """ITD_TARGETS: targets by code, with the default seed and runner repositories."""
+    return json.dumps(
+        {
+            code: {"seed_repository": SEED, "runner_repository": RUNNER} | fields
+            for code, fields in by_code.items()
+        }
+    )
+
+
 ENV = {
-    "ITD_SEED_REPOSITORY": "oarepo/invenio-rdm-seed",
-    "ITD_RUNNER_REPOSITORY": "oarepo/invenio-testrig-dashboard-runner",
+    # ingest follows the runner repositories of the configured targets.
+    "ITD_TARGETS": targets(master={"branch": "master", "schedule": "0 1 * * *"}),
     "ITD_TESTRIG_REF": "v1.0.0",
     "ITD_S3_BUCKET": "invenio-testrig-dashboard-test",
     "ITD_DATABASE_URL": "postgresql://dbuser:dbpass@localhost:25432/db",
@@ -73,13 +87,13 @@ def test_check_config_valid(valid_config):
     result = runner.invoke(app, ["check-config"])
 
     assert result.exit_code == 0
-    assert "seed_repository" in result.output
+    assert "targets" in result.output
     assert "ghp_verysecret" not in _text(result)
     assert "**********" in result.output
 
 
 def test_check_config_missing_field_reports_type(valid_config, monkeypatch):
-    monkeypatch.delenv("ITD_SEED_REPOSITORY")
+    monkeypatch.delenv("ITD_S3_BUCKET")
 
     result = runner.invoke(app, ["check-config"])
 
@@ -124,11 +138,15 @@ def test_any_command_reports_invalid_config_readably():
     assert "Traceback" not in text
 
 
-def test_duplicate_branch_error_hides_secrets(valid_config, tmp_path, monkeypatch):
+def test_invalid_code_error_hides_secrets(valid_config, tmp_path, monkeypatch):
+    monkeypatch.delenv("ITD_TARGETS")
     (tmp_path / "config.yaml").write_text(
         "targets:\n"
-        "  - {branch: master, schedule: '0 1 * * *'}\n"
-        "  - {branch: master, schedule: '0 2 * * *'}\n"
+        "  RDM Master:\n"
+        "    seed_repository: a/seed\n"
+        "    runner_repository: a/runner\n"
+        "    branch: master\n"
+        "    schedule: '0 1 * * *'\n"
     )
     monkeypatch.setenv("ITD_S3_SECRET_KEY", "s3TOPSECRET")
 
@@ -136,7 +154,7 @@ def test_duplicate_branch_error_hides_secrets(valid_config, tmp_path, monkeypatc
 
     text = _text(result)
     assert result.exit_code == 1
-    assert "duplicate target branch" in text
+    assert "target code 'RDM Master'" in text
     assert "s3TOPSECRET" not in text
 
 
@@ -155,7 +173,10 @@ def test_migrate_and_sync_twice(db_url, engine, monkeypatch):
     for key, value in ENV.items():
         monkeypatch.setenv(key, value)
     monkeypatch.setenv("ITD_DATABASE_URL", db_url)
-    monkeypatch.setenv("ITD_TARGETS", '[{"branch": "cli-test", "schedule": "0 1 * * *"}]')
+    monkeypatch.setenv(
+        "ITD_TARGETS",
+        targets(**{"cli-test": {"name": "CLI test", "branch": "cli", "schedule": "0 1 * * *"}}),
+    )
 
     try:
         first = runner.invoke(app, ["migrate-and-sync"])
@@ -167,6 +188,7 @@ def test_migrate_and_sync_twice(db_url, engine, monkeypatch):
 
     assert first.exit_code == 0, first.output
     assert "1 added" in first.output
+    assert "added: cli-test" in first.output
     assert second.exit_code == 0, second.output
     assert re.search(r"Migrations: (\d+) -> \1\b", second.output), second.output
     assert "0 added, 0 updated, 0 disabled" in second.output
@@ -174,7 +196,11 @@ def test_migrate_and_sync_twice(db_url, engine, monkeypatch):
 
 def test_ingest_dir_cli_real_fixture(db_url, session, session_factory, s3, monkeypatch):
     with session_factory() as db, db.begin():
-        db.add(Target(branch="master", schedule="0 1 * * *", enabled=True))
+        db.add(
+            Target(
+                code="master", name="master", branch="master", schedule="0 1 * * *", enabled=True
+            )
+        )
 
     for key, value in ENV.items():
         monkeypatch.setenv(key, value)
@@ -276,7 +302,11 @@ def _ingest_env(monkeypatch, db_url):
 
 def test_ingest_dir_exits_nonzero_on_infra_error(db_url, session, session_factory, s3, monkeypatch):
     with session_factory() as db, db.begin():
-        db.add(Target(branch="master", schedule="0 1 * * *", enabled=True))
+        db.add(
+            Target(
+                code="master", name="master", branch="master", schedule="0 1 * * *", enabled=True
+            )
+        )
     _ingest_env(monkeypatch, db_url)
     fixture = Path(__file__).parent / "fixtures" / "runs" / "bad_schema"
 
@@ -292,8 +322,14 @@ def test_ingest_dir_rejects_uid_of_another_target(
     with session_factory() as db, db.begin():
         db.add_all(
             [
-                Target(branch="master", schedule="0 1 * * *", enabled=True),
-                Target(branch="14.x", schedule="0 1 * * *", enabled=True),
+                Target(
+                    code="master",
+                    name="master",
+                    branch="master",
+                    schedule="0 1 * * *",
+                    enabled=True,
+                ),
+                Target(code="14.x", name="14.x", branch="14.x", schedule="0 1 * * *", enabled=True),
             ]
         )
     _ingest_env(monkeypatch, db_url)
@@ -324,15 +360,15 @@ def test_ingest_cli_polls_a_queued_run(
             json={"id": 1, "status": "in_progress", "run_started_at": None},
         )
 
-    github_client = GitHub(
-        "token", settings.runner_repository, transport=httpx2.MockTransport(handler)
+    github_client = GitHub("token", RUNNER, transport=httpx2.MockTransport(handler))
+    monkeypatch.setattr(
+        github_module, "make_github_client", lambda settings, repository: github_client
     )
-    monkeypatch.setattr(github_module, "make_github_client", lambda settings: github_client)
 
     result = runner.invoke(app, ["ingest"])
 
     assert result.exit_code == 0, result.output
-    assert "Active: 1" in result.output
+    assert f"{RUNNER}: active: 1" in result.output
     assert session.get(Run, run.id).status is RunStatus.RUNNING
 
 
@@ -354,10 +390,10 @@ def test_ingest_cli_exits_zero_when_a_run_fails(
             json={"id": 1, "status": "completed", "conclusion": "cancelled"},
         )
 
-    github_client = GitHub(
-        "token", settings.runner_repository, transport=httpx2.MockTransport(handler)
+    github_client = GitHub("token", RUNNER, transport=httpx2.MockTransport(handler))
+    monkeypatch.setattr(
+        github_module, "make_github_client", lambda settings, repository: github_client
     )
-    monkeypatch.setattr(github_module, "make_github_client", lambda settings: github_client)
 
     result = runner.invoke(app, ["ingest"])
 
@@ -407,8 +443,12 @@ def test_ingest_auth_error_exits_1(db_url, session, monkeypatch):
 
 def test_ingest_dir_does_not_alert_by_default(db_url, session, session_factory, s3, monkeypatch):
     with session_factory() as db, db.begin():
-        db.add(Target(branch="master", schedule="0 1 * * *", enabled=True))
-        db.add(Target(branch="14.x", schedule="0 1 * * *", enabled=True))
+        db.add(
+            Target(
+                code="master", name="master", branch="master", schedule="0 1 * * *", enabled=True
+            )
+        )
+        db.add(Target(code="14.x", name="14.x", branch="14.x", schedule="0 1 * * *", enabled=True))
     _ingest_env(monkeypatch, db_url)
     sent: list[str] = []
     monkeypatch.setattr(
@@ -481,8 +521,8 @@ def test_dispatch_target_leaves_other_targets_alone(db_url, session, make_target
 
     assert result.exit_code == 0, result.output
     assert len(jobs) == 1
-    branches = session.scalars(select(Target.branch).join(Run, Run.target_id == Target.id)).all()
-    assert branches == ["master"]
+    names = session.scalars(select(Target.name).join(Run, Run.target_id == Target.id)).all()
+    assert names == ["master"]
 
 
 @pytest.mark.parametrize(
@@ -535,17 +575,20 @@ def test_dispatch_target_exits_1_when_its_dispatch_fails(db_url, session, make_t
 def test_check_config_lists_targets_in_their_own_table(valid_config, monkeypatch):
     monkeypatch.setenv(
         "ITD_TARGETS",
-        '[{"branch": "master", "schedule": "0 1 * * *"},'
-        ' {"branch": "seed-trial", "schedule": "0 1 * * *", "enabled": false}]',
+        targets(
+            master={"name": "RDM master", "branch": "master", "schedule": "0 1 * * *"},
+            **{"seed-trial": {"branch": "seed-trial", "schedule": "0 1 * * *", "enabled": False}},
+        ),
     )
 
-    result = runner.invoke(app, ["check-config"], env={"COLUMNS": "120"})
+    result = runner.invoke(app, ["check-config"], env={"COLUMNS": "200"})
 
     assert result.exit_code == 0, result.output
     assert "2 (see Targets below)" in result.output
     lines = result.output.splitlines()
     master = next(line for line in lines if "│ master" in line)
     assert "0 1 * * *" in master and "yes" in master  # one line per target
+    assert "RDM master" in master and SEED in master and RUNNER in master
     trial = next(line for line in lines if "seed-trial" in line)
     assert "no" in trial and "-" in trial  # disabled: no next fire
 

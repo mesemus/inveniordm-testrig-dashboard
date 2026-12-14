@@ -78,7 +78,7 @@ describe('api hooks', () => {
 
   it('drops every cached page after a logout', async () => {
     reply = { status: 204, body: undefined }
-    queryClient.setQueryData(['targets'], [{ branch: 'master' }])
+    queryClient.setQueryData(['targets'], [{ code: 'master' }])
 
     const { result } = renderHook(() => useLogout(), { wrapper })
     await result.current.mutateAsync()
@@ -99,10 +99,10 @@ describe('activity helpers', () => {
     },
   )
 
-  it('isActive reads the branch\'s latest run', () => {
+  it('isActive reads the target\'s latest run', () => {
     const targets = [
-      { branch: 'master', latest_run: { status: 'running' } },
-      { branch: 'other', latest_run: null },
+      { code: 'master', latest_run: { status: 'running' } },
+      { code: 'other', latest_run: null },
     ] as unknown as TargetOut[]
 
     expect(isActive(targets, 'master')).toBe(true)

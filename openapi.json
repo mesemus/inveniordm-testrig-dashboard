@@ -51,23 +51,23 @@
         }
       }
     },
-    "/api/targets/{branch}/runs": {
+    "/api/targets/{code}/runs": {
       "get": {
         "tags": [
           "targets"
         ],
         "summary": "Target Runs",
-        "operationId": "target_runs_api_targets__branch__runs_get",
+        "operationId": "target_runs_api_targets__code__runs_get",
         "parameters": [
           {
-            "name": "branch",
+            "name": "code",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "maxLength": 200,
               "pattern": "^[^\\x00]*$",
-              "title": "Branch"
+              "title": "Code"
             }
           },
           {
@@ -142,17 +142,17 @@
           "reruns"
         ],
         "summary": "Request Rerun",
-        "operationId": "request_rerun_api_targets__branch__runs_post",
+        "operationId": "request_rerun_api_targets__code__runs_post",
         "parameters": [
           {
-            "name": "branch",
+            "name": "code",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "maxLength": 200,
               "pattern": "^[^\\x00]*$",
-              "title": "Branch"
+              "title": "Code"
             }
           }
         ],
@@ -190,23 +190,23 @@
         }
       }
     },
-    "/api/targets/{branch}/matrix": {
+    "/api/targets/{code}/matrix": {
       "get": {
         "tags": [
           "targets"
         ],
         "summary": "Target Matrix",
-        "operationId": "target_matrix_api_targets__branch__matrix_get",
+        "operationId": "target_matrix_api_targets__code__matrix_get",
         "parameters": [
           {
-            "name": "branch",
+            "name": "code",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "maxLength": 200,
               "pattern": "^[^\\x00]*$",
-              "title": "Branch"
+              "title": "Code"
             }
           },
           {
@@ -246,23 +246,23 @@
         }
       }
     },
-    "/api/targets/{branch}/trend": {
+    "/api/targets/{code}/trend": {
       "get": {
         "tags": [
           "targets"
         ],
         "summary": "Target Trend",
-        "operationId": "target_trend_api_targets__branch__trend_get",
+        "operationId": "target_trend_api_targets__code__trend_get",
         "parameters": [
           {
-            "name": "branch",
+            "name": "code",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "maxLength": 200,
               "pattern": "^[^\\x00]*$",
-              "title": "Branch"
+              "title": "Code"
             }
           },
           {
@@ -288,7 +288,7 @@
                   "items": {
                     "$ref": "#/components/schemas/TrendPoint"
                   },
-                  "title": "Response Target Trend Api Targets  Branch  Trend Get"
+                  "title": "Response Target Trend Api Targets  Code  Trend Get"
                 }
               }
             }
@@ -1678,6 +1678,25 @@
             "format": "uuid",
             "title": "Uid"
           },
+          "target_code": {
+            "type": "string",
+            "title": "Target Code"
+          },
+          "target_name": {
+            "type": "string",
+            "title": "Target Name"
+          },
+          "seed_repository": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed Repository"
+          },
           "branch": {
             "type": "string",
             "title": "Branch"
@@ -1926,6 +1945,9 @@
         "type": "object",
         "required": [
           "uid",
+          "target_code",
+          "target_name",
+          "seed_repository",
           "branch",
           "status",
           "trigger",
@@ -2278,6 +2300,25 @@
       },
       "TargetOut": {
         "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "seed_repository": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed Repository"
+          },
           "branch": {
             "type": "string",
             "title": "Branch"
@@ -2313,6 +2354,9 @@
         },
         "type": "object",
         "required": [
+          "code",
+          "name",
+          "seed_repository",
           "branch",
           "enabled",
           "schedule",

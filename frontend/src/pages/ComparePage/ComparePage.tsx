@@ -94,7 +94,8 @@ function CompareContent({ base, head }: { base: string; head: string }) {
   const { page, pageSize } = readPagination(get)
   const headRun = useRun(head)
   const baseRun = useRun(base)
-  const target = headRun.data?.branch ?? baseRun.data?.branch ?? ''
+  const target = headRun.data?.target_code ?? baseRun.data?.target_code ?? ''
+  const targetName = headRun.data?.target_name ?? baseRun.data?.target_name ?? target
 
   // A link may name only the head run: compare it with its previous completed run.
   useEffect(() => {
@@ -129,7 +130,7 @@ function CompareContent({ base, head }: { base: string; head: string }) {
       <PageHeader
         breadcrumbs={[
           { label: 'Targets', to: '/' },
-          ...(target ? [{ label: target, to: `/targets/${encodeURIComponent(target)}` }] : []),
+          ...(target ? [{ label: targetName, to: `/targets/${encodeURIComponent(target)}` }] : []),
         ]}
         title="Compare runs"
       />

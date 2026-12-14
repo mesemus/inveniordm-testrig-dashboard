@@ -29,7 +29,7 @@ export function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<TargetsPage />} />
-        <Route path="targets/:branch" element={<TargetPage />} />
+        <Route path="targets/:code" element={<TargetPage />} />
         <Route path="runs/:uid" element={<RunDetailPage />} />
         <Route path="runs/:uid/tests" element={<RunTestsPage />} />
         <Route path="test-cases/:id" element={lazyPage(<TestCaseHistoryPage />)} />

@@ -56,6 +56,9 @@ const NO_PROGRESS: Progress = {
 
 function target(status: RunListItem['status'] | null, progress: Progress = NO_PROGRESS): TargetOut {
   return {
+    code: 'master',
+    name: 'RDM master',
+    seed_repository: 'oarepo/seed',
     branch: 'master',
     enabled: true,
     schedule: '0 1 * * *',
@@ -92,9 +95,12 @@ describe('TargetPage', () => {
 
   it('passes the total to the grid and the page to the hook', async () => {
     const user = userEvent.setup()
-    renderRoute(<TargetPage />, { route: '/targets/master', path: '/targets/:branch' })
+    renderRoute(<TargetPage />, { route: '/targets/master', path: '/targets/:code' })
 
     expect(screen.getByTestId('row-count')).toHaveTextContent('60')
+    // The code is in the URL; the heading shows the name and what the target tests.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('RDM master')
+    expect(screen.getByText('oarepo/seed @ master')).toBeInTheDocument()
     expect(vi.mocked(useRuns)).toHaveBeenLastCalledWith(
       'master',
       { page: 0, pageSize: 50 },
@@ -113,7 +119,7 @@ describe('TargetPage', () => {
   it('clamps out-of-range pagination from a shared URL', () => {
     renderRoute(<TargetPage />, {
       route: '/targets/master?page=-1&pageSize=999',
-      path: '/targets/:branch',
+      path: '/targets/:code',
     })
 
     expect(vi.mocked(useRuns)).toHaveBeenLastCalledWith(
@@ -127,7 +133,7 @@ describe('TargetPage', () => {
     const user = userEvent.setup()
     renderRoute(<TargetPage />, {
       route: '/targets/master',
-      path: '/targets/:branch',
+      path: '/targets/:code',
       destination: <div>run page</div>,
     })
 
@@ -140,7 +146,7 @@ describe('TargetPage', () => {
     const user = userEvent.setup()
     renderRoute(<TargetPage />, {
       route: '/targets/master',
-      path: '/targets/:branch',
+      path: '/targets/:code',
       destination: <div>run page</div>,
     })
 
@@ -156,13 +162,13 @@ describe('TargetPage', () => {
       queryResult({ items: [RUN], total: 60, page: 0, page_size: 50 }, { isFetching: true }),
     )
 
-    renderRoute(<TargetPage />, { route: '/targets/master', path: '/targets/:branch' })
+    renderRoute(<TargetPage />, { route: '/targets/master', path: '/targets/:code' })
 
     expect(screen.getByTestId('data-grid')).toHaveAttribute('data-loading', 'true')
   })
 
   it('shows a pointer cursor and centres cell content on clickable rows', () => {
-    renderRoute(<TargetPage />, { route: '/targets/master', path: '/targets/:branch' })
+    renderRoute(<TargetPage />, { route: '/targets/master', path: '/targets/:code' })
 
     const sx = JSON.parse(screen.getByTestId('data-grid').getAttribute('data-sx') ?? '{}')
     expect(sx['& .MuiDataGrid-row']?.cursor).toBe('pointer')
@@ -176,7 +182,7 @@ describe('TargetPage', () => {
       queryResult({ items: [RUN], total: 60, page: 0, page_size: 50 }, { dataUpdatedAt: Date.now() }),
     )
 
-    renderRoute(<TargetPage />, { route: '/targets/master', path: '/targets/:branch' })
+    renderRoute(<TargetPage />, { route: '/targets/master', path: '/targets/:code' })
 
     const options = vi.mocked(useRuns).mock.lastCall?.[2]
     const interval = options?.refetchInterval as (query: unknown) => unknown
@@ -196,7 +202,7 @@ describe('TargetPage', () => {
       ),
     )
 
-    renderRoute(<TargetPage />, { route: '/targets/master', path: '/targets/:branch' })
+    renderRoute(<TargetPage />, { route: '/targets/master', path: '/targets/:code' })
 
     const options = vi.mocked(useRuns).mock.lastCall?.[2]
     const interval = options?.refetchInterval as (query: unknown) => unknown
@@ -207,7 +213,7 @@ describe('TargetPage', () => {
   })
 
   it('does not poll or count down when the latest run is finished', () => {
-    renderRoute(<TargetPage />, { route: '/targets/master', path: '/targets/:branch' })
+    renderRoute(<TargetPage />, { route: '/targets/master', path: '/targets/:code' })
 
     const options = vi.mocked(useRuns).mock.lastCall?.[2]
     const interval = options?.refetchInterval as (query: unknown) => unknown
@@ -234,13 +240,13 @@ describe('TargetPage', () => {
       }),
     )
 
-    renderRoute(<TargetPage />, { route: '/targets/master', path: '/targets/:branch' })
+    renderRoute(<TargetPage />, { route: '/targets/master', path: '/targets/:code' })
 
     expect(screen.getByText('34/58')).toBeInTheDocument()
   })
 
   it('shows no progress for a finished row', () => {
-    renderRoute(<TargetPage />, { route: '/targets/master', path: '/targets/:branch' })
+    renderRoute(<TargetPage />, { route: '/targets/master', path: '/targets/:code' })
 
     expect(screen.queryByText(/\d+\/\d+/)).not.toBeInTheDocument()
   })

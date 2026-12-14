@@ -52,7 +52,11 @@ def _public_github_url(url: str | None) -> str | None:
 def run_detail(uid: uuid.UUID, session: SessionDep) -> RunDetail:
     run = run_or_404(session, uid)
 
-    branch = session.scalar(select(Target.branch).where(Target.id == run.target_id)) or "?"
+    target = session.execute(
+        select(Target.code, Target.name, Target.seed_repository, Target.branch).where(
+            Target.id == run.target_id
+        )
+    ).one()
     previous = session.scalar(
         completed_runs(run.target_id, Run.uid)
         .where(
@@ -69,7 +73,10 @@ def run_detail(uid: uuid.UUID, session: SessionDep) -> RunDetail:
     ).all()
     return RunDetail(
         uid=run.uid,
-        branch=branch,
+        target_code=target.code,
+        target_name=target.name,
+        seed_repository=target.seed_repository,
+        branch=target.branch,
         status=run.status,
         trigger=run.trigger,
         triggered_by=run.triggered_by,

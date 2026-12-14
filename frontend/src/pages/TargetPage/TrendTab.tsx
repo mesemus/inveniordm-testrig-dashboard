@@ -14,8 +14,8 @@ import { NotFoundPage } from '../NotFoundPage/NotFoundPage'
  */
 const FAILING_TICKS = [0, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000]
 
-export function TrendTab({ branch }: { branch: string }) {
-  const { data, isLoading, error } = useTrend(branch)
+export function TrendTab({ target }: { target: string }) {
+  const { data, isLoading, error } = useTrend(target)
 
   if (isLoading) {
     return <PageLoading />

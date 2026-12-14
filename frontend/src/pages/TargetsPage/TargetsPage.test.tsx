@@ -9,7 +9,11 @@ import { queryResult } from '../../test/queryResult'
 import { renderRoute } from '../../test/renderRoute'
 import { TargetsPage } from './TargetsPage'
 
-vi.mock('../../api/hooks', () => ({ useTargets: vi.fn(), useTrend: vi.fn() }))
+vi.mock('../../api/hooks', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../api/hooks')>()),
+  useTargets: vi.fn(),
+  useTrend: vi.fn(),
+}))
 vi.mock('@mui/x-data-grid', async () => {
   const { MockDataGrid } = await import('../../test/mockDataGrid')
   return { DataGrid: MockDataGrid }
@@ -37,6 +41,9 @@ const QUEUED = summary({ status: 'queued', tests_total: null, tests_failed: null
 
 const TARGETS: TargetOut[] = [
   {
+    code: 'master',
+    name: 'master',
+    seed_repository: 'oarepo/seed',
     branch: 'master',
     enabled: false,
     schedule: '0 1 * * *',
@@ -44,6 +51,9 @@ const TARGETS: TargetOut[] = [
     latest_completed_run: null,
   },
   {
+    code: 'rdm-14',
+    name: '14 pinned',
+    seed_repository: 'oarepo/seed',
     branch: '14.x',
     enabled: true,
     schedule: '0 2 * * *',
@@ -51,6 +61,9 @@ const TARGETS: TargetOut[] = [
     latest_completed_run: COMPLETED,
   },
   {
+    code: 'empty',
+    name: 'empty',
+    seed_repository: null,
     branch: 'empty',
     enabled: true,
     schedule: '0 3 * * *',
@@ -65,7 +78,7 @@ describe('TargetsPage', () => {
     vi.mocked(useTrend).mockReturnValue(queryResult([]))
   })
 
-  it('renders one row per target, enabled first and then by branch', () => {
+  it('renders one row per target, enabled first and then by name', () => {
     render(
       <MemoryRouter>
         <TargetsPage />
@@ -74,7 +87,12 @@ describe('TargetsPage', () => {
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Targets')
     const links = screen.getAllByRole('link').map((link) => link.textContent)
-    expect(links).toEqual(['14.x', 'empty', 'master'])
+    expect(links).toEqual(['14 pinned', 'empty', 'master'])
+    // Links use the code; the name is only the label.
+    expect(screen.getByRole('link', { name: '14 pinned' })).toHaveAttribute('href', '/targets/rdm-14')
+    // What each target tests, under its name (a legacy target has no seed repository).
+    expect(screen.getByText('oarepo/seed @ 14.x')).toBeInTheDocument()
+    expect(screen.getByText('oarepo/seed @ master')).toBeInTheDocument()
   })
 
   it('shows the last completed run in Result while Latest run says Queued', () => {
@@ -111,18 +129,18 @@ describe('TargetsPage', () => {
     expect(within(screen.getByTestId('grid-row-1')).getAllByText('—')).toHaveLength(3)
   })
 
-  it('navigates to the target page from the branch link', async () => {
+  it('navigates to the target page from the name link', async () => {
     const user = userEvent.setup()
     render(
       <MemoryRouter initialEntries={['/']}>
         <Routes>
           <Route path="/" element={<TargetsPage />} />
-          <Route path="/targets/:branch" element={<div>target page</div>} />
+          <Route path="/targets/:code" element={<div>target page</div>} />
         </Routes>
       </MemoryRouter>,
     )
 
-    await user.click(screen.getByRole('link', { name: '14.x' }))
+    await user.click(screen.getByRole('link', { name: '14 pinned' }))
 
     expect(screen.getByText('target page')).toBeInTheDocument()
   })
@@ -149,6 +167,9 @@ describe('TargetsPage', () => {
     vi.mocked(useTargets).mockReturnValue(
       queryResult([
         {
+          code: 'rdm-14',
+          name: '14 pinned',
+          seed_repository: 'oarepo/seed',
           branch: '14.x',
           enabled: true,
           schedule: '0 2 * * *',

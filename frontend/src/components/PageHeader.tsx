@@ -14,6 +14,8 @@ export interface PageHeaderProps {
   title: string
   /** The full value behind a truncated `title` (e.g. a run uid). */
   titleAttribute?: string
+  /** A secondary line under the title (e.g. what a target tests). */
+  subtitle?: string
   /** Optional chip next to the title (run pages). */
   status?: ReactNode
   /** Right-aligned actions; the container is not rendered when this is empty. */
@@ -25,6 +27,7 @@ export function PageHeader({
   breadcrumbs,
   title,
   titleAttribute,
+  subtitle,
   status,
   actions,
 }: PageHeaderProps) {
@@ -66,6 +69,11 @@ export function PageHeader({
           </Typography>
           {status}
         </Stack>
+        {subtitle && (
+          <Typography variant="body2" color="text.secondary">
+            {subtitle}
+          </Typography>
+        )}
       </div>
       {actions && (
         <Stack

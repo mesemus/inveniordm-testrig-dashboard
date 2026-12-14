@@ -18,8 +18,8 @@ function testsHref(uid: string, packageName: string): string {
   return `/runs/${encodeURIComponent(uid)}/tests?${new URLSearchParams({ package: packageName })}`
 }
 
-export function MatrixTab({ branch }: { branch: string }) {
-  const { data, isLoading, error } = useMatrix(branch)
+export function MatrixTab({ target }: { target: string }) {
+  const { data, isLoading, error } = useMatrix(target)
 
   if (isLoading) {
     return <PageLoading />

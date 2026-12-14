@@ -1,7 +1,7 @@
 import os
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 from urllib.parse import urlparse, urlsplit
 
 import yaml
@@ -19,6 +19,8 @@ from pydantic import (
 from pydantic_settings import BaseSettings, InitSettingsSource, SettingsConfigDict
 
 REPOSITORY_RE = re.compile(r"^[\w.-]+/[\w.-]+$")
+# Target codes are URL path segments and CLI arguments: a slug that never needs encoding.
+CODE_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 _SECRET_KEY_PARTS = ("token", "password", "secret")
 
 
@@ -68,25 +70,62 @@ def _yaml_source(settings_cls: type[BaseSettings], path: Path) -> InitSettingsSo
         raise ConfigError(f"{path} must contain a mapping of settings, not {type(data).__name__}")
     unknown = sorted(set(map(str, data)) - set(settings_cls.model_fields))
     if unknown:
-        raise ConfigError(f"unknown key(s) in {path}: {', '.join(unknown)}")
+        hint = (
+            "; seed_repository and runner_repository are now set per target under `targets:` "
+            "(see config.example.yaml)"
+            if {"seed_repository", "runner_repository", "repositories"} & set(unknown)
+            else ""
+        )
+        raise ConfigError(f"unknown key(s) in {path}: {', '.join(unknown)}{hint}")
     return InitSettingsSource(settings_cls, init_kwargs=data)
 
 
+def _check_repository(value: str) -> str:
+    # "." and ".." would turn GitHub API paths like /repos/{repo} into path traversal.
+    if not REPOSITORY_RE.fullmatch(value) or {".", ".."} & set(value.split("/")):
+        raise ValueError("must look like 'org/repo'")
+    return value
+
+
 class Target(BaseModel):
+    """One tested branch of a seed repository; its code is its key in ``targets:``."""
+
     # A typo like "enabeld: false" must fail, not silently leave the target enabled.
     model_config = ConfigDict(extra="forbid")
 
+    # The human name shown in the UI and alerts; defaults to the code.
+    name: str | None = None
+    # GitHub repository with one branch per release line ("org/repo").
+    seed_repository: str
+    # GitHub repository where the testrig workflow runs. Several targets may share one.
+    runner_repository: str
     branch: str
     schedule: str
     enabled: bool = True
     # Extra `invenio-testrig github` options for this target, e.g. ["--patch-mode", "pinned"].
     testrig_args: list[str] = Field(default_factory=list)
 
+    @field_validator("name")
+    @classmethod
+    def _name_format(cls, value: str | None) -> str | None:
+        # Control characters (isprintable() is False for them) would break Postgres text.
+        if value is not None and (not value.strip() or not value.isprintable()):
+            raise ValueError("name must be non-empty and printable")
+        return value
+
+    @field_validator("seed_repository", "runner_repository")
+    @classmethod
+    def _repository_format(cls, value: str) -> str:
+        # "." and ".." would turn GitHub API paths like /repos/{repo} into path traversal.
+        if not REPOSITORY_RE.fullmatch(value) or {".", ".."} & set(value.split("/")):
+            raise ValueError("must look like 'org/repo'")
+        return value
+
     @field_validator("branch")
     @classmethod
     def _branch_format(cls, value: str) -> str:
-        # Branch names end up in API paths and frontend routes, where "/" breaks routing;
-        # control characters (isprintable() is False for them) would also break Postgres text.
+        # Branch names end up in testrig's --name (the GitHub run title); control characters
+        # (isprintable() is False for them) would also break Postgres text.
         if (
             not value
             or "/" in value
@@ -109,6 +148,19 @@ class Target(BaseModel):
         return value
 
 
+class ConfiguredTarget(NamedTuple):
+    """A configured target with its code and resolved name (Settings.configured_targets)."""
+
+    code: str
+    name: str
+    seed_repository: str
+    runner_repository: str
+    branch: str
+    schedule: str
+    enabled: bool
+    testrig_args: list[str]
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="ITD_",
@@ -119,15 +171,15 @@ class Settings(BaseSettings):
     )
 
     # Non-secret settings, normally read from config.yaml.
-    seed_repository: str
-    runner_repository: str
+    # The tested targets by code: the identity in the DB, API paths, frontend routes,
+    # `itd dispatch <code>` and alerts. Changing a code starts a new target; the name is free.
+    targets: dict[str, Target] = Field(default_factory=dict)
     # The testrig version is not a setting: it is a locked dependency, read from the installed
     # package metadata (dispatch.testrig_ref()). An old config key fails loudly here.
     # Optional full testrig config. None means testrig's built-in defaults are used
     # (with --repository overriding the seed); testrig does not merge partial configs.
     # Stored on every run and shown publicly: never put secrets here.
     testrig_config: dict[str, Any] | None = None
-    targets: list[Target] = Field(default_factory=list)
     maintainers: list[str] = Field(default_factory=list)
     public_url: str = "http://localhost:8000"
     # Every page and API call needs a GitHub login. The web server refuses to start
@@ -177,14 +229,6 @@ class Settings(BaseSettings):
             raise ValueError(
                 f"testrig_config must not contain secrets (key {secret_key!r}); it is public"
             )
-        return value
-
-    @field_validator("seed_repository", "runner_repository")
-    @classmethod
-    def _repository_format(cls, value: str) -> str:
-        # "." and ".." would turn GitHub API paths like /repos/{repo} into path traversal.
-        if not REPOSITORY_RE.fullmatch(value) or {".", ".."} & set(value.split("/")):
-            raise ValueError("must look like 'org/repo'")
         return value
 
     @field_validator("public_url")
@@ -248,14 +292,46 @@ class Settings(BaseSettings):
             raise ValueError("session_secret must be at least 32 characters")
         return self
 
-    @model_validator(mode="after")
-    def _unique_target_branches(self) -> Settings:
-        seen: set[str] = set()
-        for target in self.targets:
-            if target.branch in seen:
-                raise ValueError(f"duplicate target branch: {target.branch!r}")
-            seen.add(target.branch)
-        return self
+    @field_validator("targets", mode="before")
+    @classmethod
+    def _targets_by_code(cls, value: Any) -> Any:
+        if isinstance(value, list):
+            raise ValueError(
+                "targets must be a mapping of code -> target (see config.example.yaml)"
+            )
+        if isinstance(value, dict):
+            for code in value:
+                if not isinstance(code, str) or not CODE_RE.fullmatch(code):
+                    raise ValueError(
+                        f"target code {code!r} must be lowercase letters, digits, '.', '_' "
+                        "or '-', starting with a letter or digit"
+                    )
+        return value
+
+    @property
+    def configured_targets(self) -> list[ConfiguredTarget]:
+        """Every configured target, in config order."""
+        return [
+            ConfiguredTarget(
+                code=code,
+                name=target.name or code,
+                seed_repository=target.seed_repository,
+                runner_repository=target.runner_repository,
+                branch=target.branch,
+                schedule=target.schedule,
+                enabled=target.enabled,
+                testrig_args=list(target.testrig_args),
+            )
+            for code, target in self.targets.items()
+        ]
+
+    def target(self, code: str) -> ConfiguredTarget | None:
+        return next((target for target in self.configured_targets if target.code == code), None)
+
+    @property
+    def runner_repositories(self) -> list[str]:
+        """The distinct runner repositories, in config order."""
+        return list(dict.fromkeys(target.runner_repository for target in self.targets.values()))
 
     @classmethod
     def settings_customise_sources(

@@ -134,7 +134,7 @@ its own previous run). On timeout the CLI gets SIGTERM and exits cleanly.
 */}}
 {{- define "itd.crontab" -}}
 {{- /* One dispatch can take up to 15 min per target (testrig's timeout), plus 10 min slack. */ -}}
-{{- $dispatchTimeout := .Values.dispatch.timeoutSeconds | default (add 600 (mul 900 (max 1 (len (.Values.config.targets | default list))))) -}}
+{{- $dispatchTimeout := .Values.dispatch.timeoutSeconds | default (add 600 (mul 900 (max 1 (len (.Values.config.targets | default dict))))) -}}
 # Rendered by the Helm chart from values.yaml (dispatch/ingest/backup). Times are UTC.
 {{- if .Values.dispatch.enabled }}
 # dispatch decides per target whether a run is due; this only sets how often it checks.

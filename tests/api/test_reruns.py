@@ -255,7 +255,7 @@ def test_the_cron_cannot_start_the_same_run_again(
         oauth_settings,
         now=datetime.now(UTC),
         run_testrig=runner,
-        only_branch="master",
+        only_target="master",
     )
 
     assert len(calls) == 1

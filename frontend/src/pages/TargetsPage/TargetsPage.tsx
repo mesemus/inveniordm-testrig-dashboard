@@ -6,7 +6,7 @@ import { Suspense, lazy } from 'react'
 import { Link as RouterLink, useNavigate } from 'react-router'
 
 import type { RunStatus, TargetOut } from '../../api/hooks'
-import { useTargets } from '../../api/hooks'
+import { targetSource, useTargets } from '../../api/hooks'
 import { CLICKABLE_ROWS_SX, rowActivation } from '../../components/grid'
 import { PageError, PageLoading } from '../../components/PageState'
 import { PageHeader } from '../../components/PageHeader'
@@ -60,18 +60,30 @@ function LatestRun({ target }: { target: TargetOut }) {
 
 const columns: GridColDef<TargetOut>[] = [
   {
-    field: 'branch',
-    headerName: 'Branch',
-    width: 200,
+    field: 'name',
+    headerName: 'Target',
+    width: 260,
     renderCell: (params) => (
-      <MuiLink
-        component={RouterLink}
-        to={`/targets/${encodeURIComponent(params.row.branch)}`}
-        onClick={(event) => event.stopPropagation()}
-        sx={{ color: params.row.enabled ? undefined : 'text.secondary' }}
-      >
-        {params.row.branch}
-      </MuiLink>
+      <Stack sx={{ justifyContent: 'center', height: '100%', minWidth: 0 }}>
+        <MuiLink
+          component={RouterLink}
+          to={`/targets/${encodeURIComponent(params.row.code)}`}
+          onClick={(event) => event.stopPropagation()}
+          noWrap
+          sx={{ color: params.row.enabled ? undefined : 'text.secondary', lineHeight: 1.3 }}
+        >
+          {params.row.name}
+        </MuiLink>
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          noWrap
+          title={targetSource(params.row)}
+          sx={{ lineHeight: 1.3 }}
+        >
+          {targetSource(params.row)}
+        </Typography>
+      </Stack>
     ),
   },
   {
@@ -115,14 +127,14 @@ const columns: GridColDef<TargetOut>[] = [
     sortable: false,
     renderCell: ({ row }) => (
       <Suspense fallback={null}>
-        <HistorySparkline branch={row.branch} />
+        <HistorySparkline target={row.code} />
       </Suspense>
     ),
   },
 ]
 
-function byEnabledThenBranch(a: TargetOut, b: TargetOut): number {
-  return Number(b.enabled) - Number(a.enabled) || a.branch.localeCompare(b.branch)
+function byEnabledThenName(a: TargetOut, b: TargetOut): number {
+  return Number(b.enabled) - Number(a.enabled) || a.name.localeCompare(b.name)
 }
 
 export function TargetsPage() {
@@ -136,7 +148,7 @@ export function TargetsPage() {
     return <PageError error={error} />
   }
 
-  const targets = [...(data ?? [])].sort(byEnabledThenBranch)
+  const targets = [...(data ?? [])].sort(byEnabledThenName)
 
   return (
     <>
@@ -147,7 +159,7 @@ export function TargetsPage() {
         <DataGrid
           rows={targets}
           columns={columns}
-          getRowId={(row) => row.branch}
+          getRowId={(row) => row.code}
           density="compact"
           hideFooter
           disableColumnMenu
@@ -156,7 +168,7 @@ export function TargetsPage() {
           autoHeight
           sx={CLICKABLE_ROWS_SX}
           {...rowActivation<TargetOut>((row) =>
-            navigate(`/targets/${encodeURIComponent(row.branch)}`),
+            navigate(`/targets/${encodeURIComponent(row.code)}`),
           )}
         />
       )}

@@ -33,7 +33,7 @@ describe('TrendTab', () => {
   })
 
   it('renders both charts, including a run without counts', () => {
-    render(<TrendTab branch="master" />)
+    render(<TrendTab target="master" />)
 
     expect(screen.getByText('Failing tests and packages')).toBeInTheDocument()
     expect(screen.getByText('Run duration (minutes)')).toBeInTheDocument()

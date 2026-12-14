@@ -36,11 +36,11 @@ uv run invenio-testrig-dashboard parse-dir <report-dir> --tests
 
 ## Loading a run
 
-`ingest-dir` stores a report directory in Postgres and S3. The target must exist
+`ingest-dir` stores a report directory in Postgres and S3. `--target` is a target **code**; the target must exist
 (`migrate-and-sync` creates it from `config.yaml`); pass `--uid` to re-ingest an existing run:
 
 ```sh
-uv run invenio-testrig-dashboard ingest-dir tests/fixtures/runs/real-2026-11-13 --target master
+uv run invenio-testrig-dashboard ingest-dir tests/fixtures/runs/real-2026-11-13 --target rdm-master
 ```
 
 ## Dispatching runs
@@ -51,7 +51,7 @@ cron expressions interpreted in **UTC**. `--dry-run` prints what would happen wi
 ```sh
 uv run invenio-testrig-dashboard dispatch --dry-run
 uv run invenio-testrig-dashboard dispatch
-uv run invenio-testrig-dashboard dispatch master    # run one target now, outside its schedule
+uv run invenio-testrig-dashboard dispatch rdm-master    # run one target (by code) now, outside its schedule
 ```
 
 `dispatch <target>` requests a **manual** run of that target and dispatches it immediately, also when today's scheduled
@@ -381,7 +381,36 @@ database dumps, troubleshooting) are in [devops.md](devops.md).
 ## Configuration
 
 Non-secret settings (repositories, targets, S3 bucket, …) live in `config.yaml`; set
-`ITD_CONFIG_FILE` to use a different path. `testrig_config` is an optional **complete** testrig config (stored on every run and shown
+`ITD_CONFIG_FILE` to use a different path.
+
+What is tested is the `targets` mapping. Each target is keyed by its **code**, a slug (lowercase letters,
+digits, `.`, `_`, `-`) that identifies it in the UI and API URLs, in `dispatch <code>`, `ingest-dir --target <code>`
+and in alerts. It has its own **seed repository** and branch, and the **runner repository** its runs execute in
+(several targets may share one). `name` is the human name shown in the UI and Discord digests (defaults to the
+code); it can change freely, while changing a code starts a new target with an empty history (the old one is
+kept, disabled). The same branch may appear in two targets (e.g. with different `testrig_args`).
+
+```yaml
+targets:
+  rdm-master:
+    name: InvenioRDM master
+    seed_repository: oarepo/inveniordm-reference-repo
+    runner_repository: org/itd-runner
+    branch: master
+    schedule: "0 1 * * *"
+  rdm-14.0:
+    name: InvenioRDM v14.0
+    seed_repository: oarepo/inveniordm-reference-repo
+    runner_repository: org/itd-runner
+    branch: "v14.0"
+    schedule: "0 2 * * *"
+    testrig_args: ["--patch-mode", "pinned"]
+```
+
+Upgrading from the single-repository config (top-level `seed_repository`, `runner_repository` and a `targets`
+list): turn `targets` into a mapping by code and move both repositories into every target. On the first
+`migrate-and-sync`, each existing target is adopted by the configured target with the same branch, so its
+history stays. `testrig_config` is an optional **complete** testrig config (stored on every run and shown
 publicly, so never put secrets in it) used
 for dispatch; leave it unset to use testrig's built-in defaults. Secrets (database URL, GitHub token, S3 keys,
 Discord webhooks) come from `ITD_*` environment variables, e.g. via `.env` for local development.
@@ -392,7 +421,7 @@ another one. It must be a **different origin** than `public_url` (uploaded testr
 the settings are rejected otherwise.
 
 **The GitHub token** (`ITD_GITHUB_TOKEN`) is a fine-grained personal access token. Give it repository access to
-**only the runner repo**, with these permissions:
+**only the runner repos** (every `runner_repository`), with these permissions:
 
 | Permission | Access | Why |
 |---|---|---|

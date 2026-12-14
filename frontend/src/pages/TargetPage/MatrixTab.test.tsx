@@ -27,7 +27,7 @@ function renderMatrix() {
     <MemoryRouter initialEntries={['/targets/master']}>
       <Routes>
         <Route path="/runs/:uid/tests" element={<div>tests page</div>} />
-        <Route path="*" element={<MatrixTab branch="master" />} />
+        <Route path="*" element={<MatrixTab target="master" />} />
       </Routes>
     </MemoryRouter>,
   )

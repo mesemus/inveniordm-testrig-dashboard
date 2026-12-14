@@ -24,7 +24,7 @@ def head_revision() -> str | None:
 
 
 def make_target(session, branch="master") -> Target:
-    target = Target(branch=branch, schedule="0 1 * * *", enabled=True)
+    target = Target(code=branch, name=branch, branch=branch, schedule="0 1 * * *", enabled=True)
     session.add(target)
     session.flush()
     return target
@@ -115,9 +115,9 @@ def test_test_result_status_check_constraint(session):
 
 
 def test_copy_rows_loads_rows(session):
-    rows = [(f"branch-{index}", "0 1 * * *", True) for index in range(1000)]
+    rows = [(f"t-{i}", f"T {i}", f"branch-{i}", "0 1 * * *", True) for i in range(1000)]
 
-    copy_rows(session, Target.__table__, rows, ["branch", "schedule", "enabled"])
+    copy_rows(session, Target.__table__, rows, ["code", "name", "branch", "schedule", "enabled"])
 
     count = session.scalar(select(func.count()).select_from(Target))
     assert count == 1000
@@ -240,6 +240,48 @@ def test_migration_0002_backfills_existing_test_cases(engine):
 
             stored = connection.execute(text("SELECT key_hash FROM test_case")).scalar_one()
             assert bytes(stored) == case_key("pkg", "tests.t", "test_é[ü]")
+        finally:
+            transaction.rollback()
+
+
+def test_migration_0007_codes_existing_targets_after_their_branch(engine):
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        try:
+            config = alembic_config(connection)
+            command.downgrade(config, "0006")
+            connection.execute(
+                text(
+                    "INSERT INTO target (branch, schedule, enabled) "
+                    "VALUES ('master', '0 1 * * *', true), ('14.x', '0 2 * * *', false)"
+                )
+            )
+
+            command.upgrade(config, "head")
+
+            rows = connection.execute(
+                text("SELECT code, name, branch, seed_repository, runner_repository FROM target")
+            ).all()
+            assert sorted(rows) == [
+                ("14.x", "14.x", "14.x", None, None),
+                ("master", "master", "master", None, None),
+            ]
+            # The branch is no longer unique (two seeds can have a master), nor is the name;
+            # the code is.
+            connection.execute(
+                text(
+                    "INSERT INTO target (code, name, branch, schedule, enabled) "
+                    "VALUES ('other-master', 'master', 'master', '0 1 * * *', true)"
+                )
+            )
+            with pytest.raises(IntegrityError, match="uq_target_code"):
+                with connection.begin_nested():
+                    connection.execute(
+                        text(
+                            "INSERT INTO target (code, name, branch, schedule, enabled) "
+                            "VALUES ('master', 'x', 'x', '0 1 * * *', true)"
+                        )
+                    )
         finally:
             transaction.rollback()
 

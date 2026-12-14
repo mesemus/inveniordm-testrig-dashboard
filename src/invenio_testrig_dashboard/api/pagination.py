@@ -15,7 +15,7 @@ ResultId = Annotated[int, Path(gt=0, le=2**63 - 1)]
 
 # User text that reaches Postgres: no NUL (psycopg rejects it, which used to be a 500).
 NO_NUL = r"^[^\x00]*$"
-Branch = Annotated[str, Path(max_length=200, pattern=NO_NUL)]
+TargetCode = Annotated[str, Path(max_length=200, pattern=NO_NUL)]
 TargetParam = Annotated[str, Query(max_length=200, pattern=NO_NUL)]
 FilterText = Annotated[str | None, Query(max_length=200, pattern=NO_NUL)]
 

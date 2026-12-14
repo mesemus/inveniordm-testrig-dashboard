@@ -295,8 +295,9 @@ runner = CliRunner()
 
 def _cli_env(monkeypatch, settings: Settings, db_url: str, **extra: str) -> None:
     env = {
-        "ITD_SEED_REPOSITORY": settings.seed_repository,
-        "ITD_RUNNER_REPOSITORY": settings.runner_repository,
+        "ITD_TARGETS": json.dumps(
+            {code: target.model_dump() for code, target in settings.targets.items()}
+        ),
         "ITD_S3_BUCKET": settings.s3_bucket,
         "ITD_S3_ENDPOINT_URL": settings.s3_endpoint_url or "",
         "ITD_S3_ACCESS_KEY": "devaccess",

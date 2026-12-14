@@ -102,19 +102,28 @@ def print_settings(settings: Settings, now: datetime | None = None) -> None:
 
 
 def _targets_table(settings: Settings, now: datetime) -> Table:
-    table = Table(title="Targets (branches of the seed repository)")
-    table.add_column("Branch", style="cyan", no_wrap=True)
+    table = Table(title="Targets (branches of the seed repositories)")
+    table.add_column("Code", style="cyan", no_wrap=True)
+    table.add_column("Name", no_wrap=True)
+    table.add_column("Seed repository", no_wrap=True)
+    table.add_column("Branch", no_wrap=True)
+    table.add_column("Runner repository", no_wrap=True)
     table.add_column("Schedule (UTC)", no_wrap=True)
     table.add_column("Enabled", no_wrap=True)
     table.add_column("Next fire (UTC)", no_wrap=True)
-    for target in settings.targets:
+    for target in settings.configured_targets:
         next_fire = (
             croniter(target.schedule, now).get_next(datetime).strftime("%Y-%m-%d %H:%M")
             if target.enabled
             else "-"
         )
         table.add_row(
-            Text(target.branch),  # Text, not markup: branch names are printed literally
+            # Text, not markup: names are printed literally
+            Text(target.code),
+            Text(target.name),
+            Text(target.seed_repository),
+            Text(target.branch),
+            Text(target.runner_repository),
             Text(target.schedule),
             Text("yes" if target.enabled else "no", style="" if target.enabled else "dim"),
             Text(next_fire),
@@ -249,7 +258,7 @@ def _report_started_at(path: Path) -> datetime | None:
 def ingest_dir(
     ctx: typer.Context,
     path: Annotated[Path, typer.Argument(help="testrig report directory")],
-    target: Annotated[str, typer.Option("--target", help="seed repo branch")],
+    target: Annotated[str, typer.Option("--target", help="target code")],
     uid: Annotated[str | None, typer.Option("--uid", help="run uid to create or re-ingest")] = None,
     alert: Annotated[
         bool,
@@ -271,7 +280,7 @@ def ingest_dir(
     session_factory = make_session_factory(engine)
     try:
         with session_factory() as session:
-            target_row = session.scalar(select(Target).where(Target.branch == target))
+            target_row = session.scalar(select(Target).where(Target.code == target))
             run_row = session.scalar(select(Run).where(Run.uid == requested_uid))
 
         if target_row is None:
@@ -318,7 +327,7 @@ def dispatch(
     target: Annotated[
         str | None,
         typer.Argument(
-            help="Dispatch this target now, outside its schedule: a manual run, also when "
+            help="Dispatch this target (its code) now, outside its schedule: a manual run, also when "
             "today's scheduled attempts are used up. Other targets are left alone."
         ),
     ] = None,
@@ -355,7 +364,7 @@ def dispatch(
             settings,
             now=now,
             dry_run=dry_run,
-            only_branch=target,
+            only_target=target,
         )
     finally:
         engine.dispose()
@@ -372,20 +381,20 @@ def dispatch(
         typer.echo("Dry run: nothing was changed")
         if target is not None:
             typer.echo(f"would request a manual run of {target} and dispatch it")
-        if summary.due_branches:
-            typer.echo(f"due: {', '.join(summary.due_branches)}")
+        if summary.due_targets:
+            typer.echo(f"due: {', '.join(summary.due_targets)}")
         if summary.dispatched_uids:
             typer.echo(f"would dispatch: {', '.join(summary.dispatched_uids)}")
     else:
-        if summary.created_branches:
-            typer.echo(f"created: {', '.join(summary.created_branches)}")
+        if summary.created_targets:
+            typer.echo(f"created: {', '.join(summary.created_targets)}")
         if summary.dispatched_uids:
             typer.echo(f"dispatched: {', '.join(summary.dispatched_uids)}")
         if summary.failed_uids:
             typer.echo(f"failed: {', '.join(summary.failed_uids)}")
 
     typer.echo(
-        f"Runs: {len(summary.created_branches)} created, "
+        f"Runs: {len(summary.created_targets)} created, "
         f"{len(summary.dispatched_uids)} dispatched, {len(summary.failed_uids)} failed"
     )
     if requested_uid is not None and str(requested_uid) in summary.failed_uids:
@@ -403,11 +412,22 @@ def ingest(ctx: typer.Context) -> None:
     engine = make_engine(settings)
     session_factory = make_session_factory(engine)
     s3 = make_s3_client(settings)
+    summaries = []
     try:
-        with github_module.make_github_client(settings) as client:
-            summary = ingest_tick(
-                engine, session_factory, s3, settings, client, now=datetime.now(UTC)
-            )
+        for index, runner_repository in enumerate(settings.runner_repositories):
+            with github_module.make_github_client(settings, runner_repository) as client:
+                summaries.append(
+                    ingest_tick(
+                        engine,
+                        session_factory,
+                        s3,
+                        settings,
+                        client,
+                        now=datetime.now(UTC),
+                        # Runs of not-yet-adopted legacy targets: the first runner follows them.
+                        include_unassigned=index == 0,
+                    )
+                )
     except github_module.GitHubAuthError as exc:
         # The tick already posted the github-auth ops alert.
         err_console.print("GitHub authentication failed; see the ops alert", markup=False)
@@ -415,14 +435,16 @@ def ingest(ctx: typer.Context) -> None:
     finally:
         engine.dispose()
 
-    if summary.busy:
-        err_console.print("another ingest is running; nothing was done")
-        return
-    typer.echo(
-        f"Active: {summary.active}; matched: {summary.matched}; "
-        f"still active: {summary.left}; completed: {summary.completed}; "
-        f"infra_error: {summary.infra_error}; lost: {summary.lost}"
-    )
+    if any(summary.busy for summary in summaries):
+        err_console.print("another ingest is running; nothing (more) was done")
+    for runner_repository, summary in zip(settings.runner_repositories, summaries, strict=False):
+        if summary.busy:
+            continue
+        typer.echo(
+            f"{runner_repository}: active: {summary.active}; matched: {summary.matched}; "
+            f"still active: {summary.left}; completed: {summary.completed}; "
+            f"infra_error: {summary.infra_error}; lost: {summary.lost}"
+        )
 
 
 @app.command()
@@ -449,7 +471,7 @@ def migrate_and_sync(
             raise typer.Exit(1) from exc
         before, after = migrate(engine)
         with make_session_factory(engine)() as session, session.begin():
-            changes = sync_targets(session, settings.targets)
+            changes = sync_targets(session, settings.configured_targets)
     finally:
         engine.dispose()
 
@@ -458,13 +480,13 @@ def migrate_and_sync(
         f"Targets: {len(changes.added)} added, {len(changes.updated)} updated, "
         f"{len(changes.disabled)} disabled"
     )
-    for label, branches in (
+    for label, names in (
         ("added", changes.added),
         ("updated", changes.updated),
         ("disabled", changes.disabled),
     ):
-        if branches:
-            typer.echo(f"  {label}: {', '.join(branches)}")
+        if names:
+            typer.echo(f"  {label}: {', '.join(names)}")
 
 
 @app.command()

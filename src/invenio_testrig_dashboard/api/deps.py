@@ -46,8 +46,8 @@ def run_or_404(session: Session, uid: UUID) -> Run:
     return run
 
 
-def target_or_404(session: Session, branch: str) -> Target:
-    target = session.scalar(select(Target).where(Target.branch == branch))
+def target_or_404(session: Session, code: str) -> Target:
+    target = session.scalar(select(Target).where(Target.code == code))
     if target is None:
         raise HTTPException(404, "target not found")
     return target

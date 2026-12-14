@@ -15,7 +15,7 @@ const UID = '00000000-0000-0000-0000-000000000001'
 function renderButton() {
   return render(
     <MemoryRouter>
-      <RerunButton branch="master" />
+      <RerunButton target="master" />
     </MemoryRouter>,
   )
 }

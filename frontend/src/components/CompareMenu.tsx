@@ -24,7 +24,7 @@ export function CompareMenu({ run }: { run: RunDetail }) {
   const menuId = useId()
   // ponytail: the newest 50 completed runs of the target. A run older than those offers only
   // its previous run (below); add a `before=` filter to the runs API if that ever matters.
-  const runs = useRuns(run.branch, { page: 0, pageSize: 50, status: ['completed'] })
+  const runs = useRuns(run.target_code, { page: 0, pageSize: 50, status: ['completed'] })
 
   if (!run.previous_completed_uid) {
     return null

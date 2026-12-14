@@ -41,6 +41,10 @@ class RunSummary(BaseModel):
 
 
 class TargetOut(BaseModel):
+    code: str
+    name: str
+    # NULL for a target created before repositories were configured, not adopted since.
+    seed_repository: str | None
     branch: str
     enabled: bool
     schedule: str
@@ -130,6 +134,10 @@ class RerunConflict(BaseModel):
 
 class RunDetail(BaseModel):
     uid: uuid.UUID
+    # The target (its code and name); branch and seed_repository describe what it tests.
+    target_code: str
+    target_name: str
+    seed_repository: str | None
     branch: str
     status: RunStatus
     trigger: RunTrigger

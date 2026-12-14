@@ -25,6 +25,9 @@ const CASE: TestCaseOut = {
 }
 
 const TARGET: TargetOut = {
+  code: 'master',
+  name: 'master',
+  seed_repository: 'oarepo/seed',
   branch: 'master',
   enabled: true,
   schedule: '0 1 * * *',

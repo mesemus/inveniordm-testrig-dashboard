@@ -56,7 +56,15 @@ class Target(Base):
     __tablename__ = "target"
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
-    branch: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    # The configured target code: the identity in API paths, routes, the CLI and alerts.
+    code: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    # The human name (the code unless configured).
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    branch: Mapped[str] = mapped_column(Text, nullable=False)
+    # NULL only for targets created before repositories were configured per target (migration
+    # 0007) that no configured target has adopted yet (targets.sync_targets).
+    seed_repository: Mapped[str | None] = mapped_column(Text)
+    runner_repository: Mapped[str | None] = mapped_column(Text)
     schedule: Mapped[str] = mapped_column(Text, nullable=False)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(

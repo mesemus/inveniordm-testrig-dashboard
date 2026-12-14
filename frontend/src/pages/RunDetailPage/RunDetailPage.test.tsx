@@ -44,6 +44,9 @@ function packageRow(overrides: Partial<PackageOut>): PackageOut {
 function runDetail(overrides: Partial<RunDetail>): RunDetail {
   return {
     uid: UID,
+    target_code: 'master',
+    target_name: 'master',
+    seed_repository: 'oarepo/seed',
     branch: 'master',
     status: 'completed',
     trigger: 'schedule',

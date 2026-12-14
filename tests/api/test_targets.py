@@ -9,15 +9,20 @@ BASE = datetime(2026, 11, 13, 1, 0, tzinfo=UTC)
 
 
 def test_targets_overview(client, make_target, make_run):
-    make_target("b")
+    make_target("b", name="Other master", branch="master", seed_repository="other/seed")
     completed = make_run("a", BASE, status=RunStatus.COMPLETED)
     latest = make_run("a", BASE + timedelta(hours=1), status=RunStatus.QUEUED)
     make_target("a", enabled=False)
 
     body = client.get("/api/targets").json()
 
-    assert [target["branch"] for target in body] == ["a", "b"]
+    assert [(target["code"], target["name"]) for target in body] == [
+        ("a", "a"),
+        ("b", "Other master"),
+    ]
     a, b = body
+    assert (a["seed_repository"], a["branch"]) == ("oarepo/invenio-rdm-seed", "a")
+    assert (b["seed_repository"], b["branch"]) == ("other/seed", "master")
     assert a["enabled"] is False
     assert a["latest_run"]["uid"] == str(latest.uid)
     assert a["latest_run"]["status"] == "queued"
@@ -149,3 +154,15 @@ def test_matrix_and_trend_only_consider_completed_runs(client, make_target, make
     assert client.get("/api/targets/master/trend").json() == []
     assert client.get("/api/targets/nope/matrix").status_code == 404
     assert client.get("/api/targets/nope/trend").status_code == 404
+
+
+def test_a_target_is_addressed_by_its_code(client, make_target, make_run):
+    make_target("rdm-14.0", name="InvenioRDM v14.0", branch="v14.0")
+    run = make_run("rdm-14.0", BASE)
+
+    body = client.get("/api/targets/rdm-14.0/runs").json()
+
+    assert [item["uid"] for item in body["items"]] == [str(run.uid)]
+    # Neither the name nor the branch identifies a target.
+    assert client.get("/api/targets/InvenioRDM%20v14.0/runs").status_code == 404
+    assert client.get("/api/targets/v14.0/runs").status_code == 404

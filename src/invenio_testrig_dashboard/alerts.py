@@ -45,7 +45,7 @@ MAX_NAME = 120
 RUN_FAILED_WINDOW = timedelta(days=365)  # run:<uid>, effectively once per run
 GITHUB_AUTH_WINDOW = timedelta(hours=6)  # github-auth
 TOKEN_EXPIRY_WINDOW = timedelta(hours=24)  # token-expiry
-STALE_TARGET_WINDOW = timedelta(hours=24)  # stale:<branch>
+STALE_TARGET_WINDOW = timedelta(hours=24)  # stale:<target code>
 CRASH_WINDOW = timedelta(hours=1)  # crash:<command>
 
 Clock = Callable[[], datetime]
@@ -63,9 +63,9 @@ def run_link(public_url: str, uid: uuid.UUID | str) -> str:
     return f"{public_url}/runs/{uid}"
 
 
-def test_case_link(public_url: str, test_case_id: int, branch: str) -> str:
-    # The history page needs the target: the first enabled one may be a different branch.
-    return f"{public_url}/test-cases/{test_case_id}?target={quote(branch, safe='')}"
+def test_case_link(public_url: str, test_case_id: int, target: str) -> str:
+    # The history page needs the target (its code): the first enabled one may be another one.
+    return f"{public_url}/test-cases/{test_case_id}?target={quote(target, safe='')}"
 
 
 def compare_link(public_url: str, base_uid: uuid.UUID | str, head_uid: uuid.UUID | str) -> str:
@@ -92,35 +92,38 @@ def _display(text: str) -> str:
     return text.replace("`", "'").replace("\r", " ").replace("\n", " ")[:MAX_NAME]
 
 
-def _test_line(test: ChangedTest, public_url: str, branch: str) -> str:
+def _test_line(test: ChangedTest, public_url: str, target: str) -> str:
     name = f"{test.classname}::{test.name}" if test.classname else test.name
     return (
         f" - `{_display(test.package)}` › `{_display(name)}` — "
-        f"[history]({test_case_link(public_url, test.id, branch)})"
+        f"[history]({test_case_link(public_url, test.id, target)})"
     )
 
 
 def build_digest(
-    branch: str,
+    target: str,
     run_uid: uuid.UUID,
     new: list[ChangedTest],
     still: list[ChangedTest],
     fixed: list[ChangedTest],
     base_uid: uuid.UUID | None,
     public_url: str,
+    name: str | None = None,
 ) -> str:
     """One message per run, truncated to fit Discord's 2000-character limit.
 
+    ``target`` is the code (for links), ``name`` the title (defaults to the code).
     ``new``/``still``: the run's failed tests, split by whether they also failed in the
     previous completed run (``base_uid``); ``fixed``: failed there, pass now.
     """
+    title = _display(name or target)
     failed = len(new) + len(still)
     if failed:
-        header = f"**[{_display(branch)}]** {failed} failed test(s)"
+        header = f"**[{title}]** {failed} failed test(s)"
         if base_uid is not None:
             header += f", {len(new)} new"
     else:
-        header = f"**[{_display(branch)}]** all tests pass again, {len(fixed)} fixed"
+        header = f"**[{title}]** all tests pass again, {len(fixed)} fixed"
     header += f" — {run_link(public_url, run_uid)}"
     compare = f"[compare]({compare_link(public_url, base_uid, run_uid)})" if base_uid else ""
 
@@ -129,7 +132,7 @@ def build_digest(
         if not tests:
             continue
         entries.append(_Line(False, marker))
-        entries.extend(_Line(True, _test_line(test, public_url, branch)) for test in tests)
+        entries.extend(_Line(True, _test_line(test, public_url, target)) for test in tests)
 
     total = failed + len(fixed)
     newlines = 2 if compare else 1
@@ -249,8 +252,12 @@ def alert_completed_run(
         previous = ordered[position + 1] if position + 1 < len(ordered) else None
         new, still, fixed = _classified(session, run_id, previous.id if previous else None)
         if new or still or fixed:
+            code, name = session.execute(
+                select(Target.code, Target.name).where(Target.id == run.target_id)
+            ).one()
             text = build_digest(
-                branch=_branch(session, run.target_id),
+                target=code,
+                name=name,
                 run_uid=run.uid,
                 new=new,
                 still=still,
@@ -264,10 +271,6 @@ def alert_completed_run(
         return
     if discord.post(_webhook(settings.discord_webhook_url), redact(text, settings)):
         mark_alerts_done(session_factory, run_id, now)
-
-
-def _branch(session: Session, target_id: int) -> str:
-    return session.scalar(select(Target.branch).where(Target.id == target_id)) or "?"
 
 
 def retry_pending(
@@ -380,7 +383,7 @@ def run_failed_alert(
     session_factory: sessionmaker[Session],
     settings: Settings,
     uid: uuid.UUID,
-    branch: str,
+    target: str,
     status: RunStatus,
     error: str,
 ) -> None:
@@ -389,7 +392,7 @@ def run_failed_alert(
         session_factory,
         settings,
         f"run:{uid}",
-        f"run {run_link(settings.public_url, uid)} ({branch}) is {status.value}: {error}",
+        f"run {run_link(settings.public_url, uid)} ({target}) is {status.value}: {error}",
         RUN_FAILED_WINDOW,
     )
 
@@ -435,9 +438,9 @@ def check_stale_targets(
     now = (clock or utc_now)()
     with session_factory() as session:
         targets = session.execute(
-            select(Target.id, Target.branch, Target.schedule, Target.created_at)
+            select(Target.id, Target.code, Target.schedule, Target.created_at)
             .where(Target.enabled.is_(True))
-            .order_by(Target.branch)
+            .order_by(Target.code)
         ).all()
         last_completed = dict(
             session.execute(
@@ -454,14 +457,14 @@ def check_stale_targets(
         try:
             interval = _schedule_interval(target.schedule, now)
         except Exception:
-            log.exception("stale check: invalid schedule for %s", target.branch)
+            log.exception("stale check: invalid schedule for %s", target.code)
             continue
         if now - reference > 2 * interval:
             ops_alert(
                 session_factory,
                 settings,
-                f"stale:{target.branch}",
-                f"target {target.branch} has no completed run since {reference.isoformat()}",
+                f"stale:{target.code}",
+                f"target {target.code} has no completed run since {reference.isoformat()}",
                 STALE_TARGET_WINDOW,
                 clock=clock,
             )

@@ -164,6 +164,36 @@ def test_queued_with_run_id_is_polled_without_listing(
     assert stored.started_at == datetime(2026, 11, 13, 1, 0, tzinfo=UTC)
 
 
+def test_a_tick_follows_only_the_runs_of_its_runner_repository(
+    make_target, make_run, session, session_factory, engine, s3, settings
+):
+    make_target("other", runner_repository="other/runner")
+    make_target("legacy", seed_repository=None, runner_repository=None)
+    ours = make_run(status=RunStatus.QUEUED, gh_run_id=123, dispatched_at=NOW)
+    other = make_run("other", status=RunStatus.QUEUED, gh_run_id=124, dispatched_at=NOW)
+    legacy = make_run("legacy", status=RunStatus.QUEUED, gh_run_id=125, dispatched_at=NOW)
+    calls, handler = make_handler(run_status="in_progress")
+
+    with client(handler) as github:
+        summary = ingest_tick(engine, session_factory, s3, settings, github, NOW)
+
+    assert summary.active == 1
+    assert [call for call in calls if "/runs/124" in call or "/runs/125" in call] == []
+    assert session.get(Run, ours.id).status is RunStatus.RUNNING
+    assert session.get(Run, ours.id).gh_run_url == f"https://github.com/{REPO}/actions/runs/123"
+    assert session.get(Run, other.id).status is RunStatus.QUEUED
+
+    # The tick asked to follow targets without a runner repository picks up the legacy run.
+    with client(handler) as github:
+        summary = ingest_tick(
+            engine, session_factory, s3, settings, github, NOW, include_unassigned=True
+        )
+
+    assert summary.active == 2  # ours (running now) and the legacy one
+    assert session.get(Run, legacy.id).status is RunStatus.RUNNING
+    assert session.get(Run, other.id).status is RunStatus.QUEUED
+
+
 def test_missing_github_run_marks_infra_error(
     make_run, session, session_factory, engine, s3, settings
 ):

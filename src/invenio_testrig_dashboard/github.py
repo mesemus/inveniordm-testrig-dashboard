@@ -196,8 +196,5 @@ class GitHub:
                     file.write(chunk)
 
 
-def make_github_client(settings: Settings) -> GitHub:
-    return GitHub(
-        settings.github_token.get_secret_value(),
-        settings.runner_repository,
-    )
+def make_github_client(settings: Settings, runner_repository: str) -> GitHub:
+    return GitHub(settings.github_token.get_secret_value(), runner_repository)

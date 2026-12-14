@@ -38,7 +38,7 @@ from .github import (
     GitHubRateLimited,
 )
 from .ingest import store_run
-from .models import Run
+from .models import Run, Target
 from .progress import progress_from_jobs
 from .runs import RunRef, RunUnusable, is_run_name, mark_infra_error, short_error
 from .settings import Settings
@@ -92,8 +92,14 @@ def ingest_tick(
     settings: Settings,
     github: GitHub,
     now: datetime,
+    include_unassigned: bool = False,
 ) -> IngestSummary:
     """Match queued runs, poll running ones, and store finished artifacts.
+
+    Only runs whose target runs in ``github.repo`` (``target.runner_repository``) are followed;
+    call it once per runner repository. ``include_unassigned`` also follows runs of targets with
+    no runner repository (created before migration 0007 and not adopted by a configured target);
+    pass it for one runner repository only.
 
     Also owns ingest's ops alerts: ``github-auth`` (then re-raises ``GitHubAuthError``) and
     ``token-expiry`` (checked at the end of every tick, whatever happened).
@@ -107,7 +113,7 @@ def ingest_tick(
             log.info("ingest: another tick is running, skipping")
             return IngestSummary(busy=True)
         try:
-            return _Tick(session_factory, s3, settings, github, now).run()
+            return _Tick(session_factory, s3, settings, github, now, include_unassigned).run()
         except GitHubAuthError:
             _never_raise(alerts.github_auth_alert, session_factory, settings, clock=lambda: now)
             raise
@@ -139,12 +145,14 @@ class _Tick:
         settings: Settings,
         github: GitHub,
         now: datetime,
+        include_unassigned: bool = False,
     ) -> None:
         self.session_factory = session_factory
         self.s3 = s3
         self.settings = settings
         self.github = github
         self.now = now
+        self.include_unassigned = include_unassigned
         self.counts: Counter[_Outcome] = Counter()
 
     def run(self) -> IngestSummary:
@@ -244,7 +252,7 @@ class _Tick:
             "status": RunStatus.RUNNING,
             "gh_run_id": gh_run_id,
             # Built, never taken from the API (html_url would be one more untrusted value).
-            "gh_run_url": f"https://github.com/{self.settings.runner_repository}/actions/runs/{gh_run_id}",
+            "gh_run_url": f"https://github.com/{self.github.repo}/actions/runs/{gh_run_id}",
         }
         started_at = _parse_gh_time(github_run.get("run_started_at"))
         if started_at is not None:
@@ -339,11 +347,19 @@ class _Tick:
 
     # -- reads ------------------------------------------------------------------------------
 
+    def _in_runner(self) -> Any:
+        """Runs whose target runs in this tick's runner repository."""
+        repository = Target.runner_repository
+        in_runner = repository == self.github.repo
+        if self.include_unassigned:
+            in_runner = in_runner | repository.is_(None)
+        return Run.target_id.in_(select(Target.id).where(in_runner))
+
     def _queued_runs(self) -> list[_QueuedRun]:
         with self.session_factory() as session:
             rows = session.execute(
                 select(Run.id, Run.uid, Run.gh_run_id, Run.dispatched_at, Run.created_at)
-                .where(Run.status == RunStatus.QUEUED)
+                .where(Run.status == RunStatus.QUEUED, self._in_runner())
                 .order_by(Run.id)
             )
             return [_QueuedRun(*row) for row in rows]
@@ -352,7 +368,7 @@ class _Tick:
         with self.session_factory() as session:
             rows = session.execute(
                 select(Run.id, Run.uid, Run.gh_run_id, Run.created_at)
-                .where(Run.status == RunStatus.RUNNING)
+                .where(Run.status == RunStatus.RUNNING, self._in_runner())
                 .order_by(Run.id)
             )
             # cast: the CHECK constraint (migration 0003) guarantees gh_run_id for running runs.
@@ -366,7 +382,7 @@ class _Tick:
             count = session.scalar(
                 select(func.count())
                 .select_from(Run)
-                .where(Run.status.in_([RunStatus.QUEUED, RunStatus.RUNNING]))
+                .where(Run.status.in_([RunStatus.QUEUED, RunStatus.RUNNING]), self._in_runner())
             )
             return count or 0
 

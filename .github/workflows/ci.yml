@@ -69,8 +69,6 @@ jobs:
           uv run invenio-testrig-dashboard export-openapi
           git diff --exit-code openapi.json
         env:
-          ITD_SEED_REPOSITORY: oarepo/invenio-rdm-seed
-          ITD_RUNNER_REPOSITORY: oarepo/invenio-testrig-dashboard-runner
           ITD_TESTRIG_REF: v1.0.0
           ITD_S3_BUCKET: invenio-testrig-dashboard-test
           ITD_DATABASE_URL: postgresql://invenio_testrig_dashboard:invenio_testrig_dashboard@localhost:25432/invenio_testrig_dashboard
@@ -134,8 +132,6 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      ITD_SEED_REPOSITORY: oarepo/invenio-rdm-seed
-      ITD_RUNNER_REPOSITORY: oarepo/invenio-testrig-dashboard-runner
       ITD_TESTRIG_REF: v1.0.0
       ITD_S3_BUCKET: invenio-testrig-dashboard-test
       ITD_DATABASE_URL: postgresql://invenio_testrig_dashboard:invenio_testrig_dashboard@localhost:25432/invenio_testrig_dashboard
@@ -146,7 +142,10 @@ jobs:
       ITD_PUBLIC_URL: http://127.0.0.1:8000
       # The smoke test cannot log in to GitHub; the login gate has its own API tests.
       ITD_REQUIRE_LOGIN: "false"
-      ITD_TARGETS: '[{"branch": "master", "schedule": "0 1 * * *"}]'
+      ITD_TARGETS: >-
+        {"master": {"seed_repository": "oarepo/invenio-rdm-seed",
+                    "runner_repository": "oarepo/invenio-testrig-dashboard-runner",
+                    "branch": "master", "schedule": "0 1 * * *"}}
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.3.3  # no floating major tag exists for v10: pin the release

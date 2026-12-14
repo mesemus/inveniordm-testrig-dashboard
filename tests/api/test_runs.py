@@ -20,7 +20,10 @@ def test_run_detail_from_the_real_fixture(client, make_run, ingest_fixture):
 
     body = client.get(f"/api/runs/{run.uid}").json()
 
+    assert body["target_code"] == "master"
+    assert body["target_name"] == "master"
     assert body["branch"] == "master"
+    assert body["seed_repository"] == "oarepo/invenio-rdm-seed"
     assert body["status"] == "completed"
     assert body["previous_completed_uid"] == str(previous.uid)
     packages = {package["package"]: package for package in body["packages"]}

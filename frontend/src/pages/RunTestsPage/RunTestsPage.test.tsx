@@ -24,6 +24,9 @@ const ROUTE = `/runs/${UID}/tests`
 
 const RUN: RunDetail = {
   uid: UID,
+  target_code: 'master',
+  target_name: 'master',
+  seed_repository: 'oarepo/seed',
   branch: 'master',
   status: 'completed',
   trigger: 'schedule',

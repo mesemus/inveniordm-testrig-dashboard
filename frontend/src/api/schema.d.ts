@@ -38,7 +38,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/targets/{branch}/runs": {
+    "/api/targets/{code}/runs": {
         parameters: {
             query?: never;
             header?: never;
@@ -46,17 +46,17 @@ export interface paths {
             cookie?: never;
         };
         /** Target Runs */
-        get: operations["target_runs_api_targets__branch__runs_get"];
+        get: operations["target_runs_api_targets__code__runs_get"];
         put?: never;
         /** Request Rerun */
-        post: operations["request_rerun_api_targets__branch__runs_post"];
+        post: operations["request_rerun_api_targets__code__runs_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/targets/{branch}/matrix": {
+    "/api/targets/{code}/matrix": {
         parameters: {
             query?: never;
             header?: never;
@@ -64,7 +64,7 @@ export interface paths {
             cookie?: never;
         };
         /** Target Matrix */
-        get: operations["target_matrix_api_targets__branch__matrix_get"];
+        get: operations["target_matrix_api_targets__code__matrix_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -73,7 +73,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/targets/{branch}/trend": {
+    "/api/targets/{code}/trend": {
         parameters: {
             query?: never;
             header?: never;
@@ -81,7 +81,7 @@ export interface paths {
             cookie?: never;
         };
         /** Target Trend */
-        get: operations["target_trend_api_targets__branch__trend_get"];
+        get: operations["target_trend_api_targets__code__trend_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -530,6 +530,12 @@ export interface components {
              * Format: uuid
              */
             uid: string;
+            /** Target Code */
+            target_code: string;
+            /** Target Name */
+            target_name: string;
+            /** Seed Repository */
+            seed_repository: string | null;
             /** Branch */
             branch: string;
             status: components["schemas"]["RunStatus"];
@@ -663,6 +669,12 @@ export interface components {
         RunTrigger: "schedule" | "manual";
         /** TargetOut */
         TargetOut: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Seed Repository */
+            seed_repository: string | null;
             /** Branch */
             branch: string;
             /** Enabled */
@@ -815,7 +827,7 @@ export interface operations {
             };
         };
     };
-    target_runs_api_targets__branch__runs_get: {
+    target_runs_api_targets__code__runs_get: {
         parameters: {
             query?: {
                 page?: number;
@@ -824,7 +836,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                branch: string;
+                code: string;
             };
             cookie?: never;
         };
@@ -850,12 +862,12 @@ export interface operations {
             };
         };
     };
-    request_rerun_api_targets__branch__runs_post: {
+    request_rerun_api_targets__code__runs_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                branch: string;
+                code: string;
             };
             cookie?: never;
         };
@@ -890,14 +902,14 @@ export interface operations {
             };
         };
     };
-    target_matrix_api_targets__branch__matrix_get: {
+    target_matrix_api_targets__code__matrix_get: {
         parameters: {
             query?: {
                 limit?: number;
             };
             header?: never;
             path: {
-                branch: string;
+                code: string;
             };
             cookie?: never;
         };
@@ -923,14 +935,14 @@ export interface operations {
             };
         };
     };
-    target_trend_api_targets__branch__trend_get: {
+    target_trend_api_targets__code__trend_get: {
         parameters: {
             query?: {
                 limit?: number;
             };
             header?: never;
             path: {
-                branch: string;
+                code: string;
             };
             cookie?: never;
         };

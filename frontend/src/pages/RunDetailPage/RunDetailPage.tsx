@@ -172,7 +172,7 @@ function RunDetailContent({ uid }: { uid: string }) {
       <PageHeader
         breadcrumbs={[
           { label: 'Targets', to: '/' },
-          { label: run.branch, to: `/targets/${encodeURIComponent(run.branch)}` },
+          { label: run.target_name, to: `/targets/${encodeURIComponent(run.target_code)}` },
         ]}
         title={`Run ${run.uid.slice(0, 8)}`}
         titleAttribute={run.uid}
@@ -190,7 +190,7 @@ function RunDetailContent({ uid }: { uid: string }) {
               </Button>
             )}
             <CompareMenu run={run} />
-            <RerunButton branch={run.branch} />
+            <RerunButton target={run.target_code} name={run.target_name} />
           </>
         }
       />

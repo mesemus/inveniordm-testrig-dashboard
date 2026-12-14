@@ -17,10 +17,10 @@ import { ApiError } from '../api/client'
 import { useMe, useRerun } from '../api/hooks'
 
 /** Trigger a manual run; it starts within a minute or two. Maintainers only. */
-export function RerunButton({ branch }: { branch: string }) {
+export function RerunButton({ target, name }: { target: string; name?: string }) {
   const navigate = useNavigate()
   const me = useMe()
-  const rerun = useRerun(branch)
+  const rerun = useRerun(target)
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [activeUid, setActiveUid] = useState<string | null>(null)
@@ -61,7 +61,7 @@ export function RerunButton({ branch }: { branch: string }) {
         <DialogTitle>Start a new run?</DialogTitle>
         <DialogContent>
           <DialogContentText>
-            Start a new run of <strong>{branch}</strong>? It starts in a minute or two.
+            Start a new run of <strong>{name ?? target}</strong>? It starts in a minute or two.
           </DialogContentText>
         </DialogContent>
         <DialogActions>

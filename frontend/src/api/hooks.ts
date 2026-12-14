@@ -37,9 +37,17 @@ export function isActiveStatus(status: StatusValue | null | undefined): boolean 
   return status !== null && status !== undefined && ACTIVE_STATUSES.includes(status)
 }
 
-/** Whether this branch has an active run. The targets answer is exact: one active run max. */
-export function isActive(targets: TargetOut[] | undefined, branch: string): boolean {
-  return isActiveStatus(targets?.find((target) => target.branch === branch)?.latest_run?.status)
+/** Whether this target (by code) has an active run. The targets answer is exact: one active run max. */
+export function isActive(targets: TargetOut[] | undefined, code: string): boolean {
+  return isActiveStatus(targets?.find((target) => target.code === code)?.latest_run?.status)
+}
+
+/** What a target tests, e.g. "oarepo/seed @ master" (just the branch for a legacy target). */
+export function targetSource(target: {
+  seed_repository: string | null
+  branch: string
+}): string {
+  return target.seed_repository ? `${target.seed_repository} @ ${target.branch}` : target.branch
 }
 
 /** Polling options a page passes to a hook; the function forms re-check activity per fetch. */
@@ -80,17 +88,17 @@ export interface RunListParams {
 }
 
 export function useRuns(
-  branch: string,
+  target: string,
   params: RunListParams,
   options: PollOptions<RunListPage> = {},
 ) {
   return useQuery({
-    queryKey: ['runs', branch, params.page, params.pageSize, params.status],
+    queryKey: ['runs', target, params.page, params.pageSize, params.status],
     queryFn: async () =>
       unwrap(
-        await client.GET('/api/targets/{branch}/runs', {
+        await client.GET('/api/targets/{code}/runs', {
           params: {
-            path: { branch },
+            path: { code: target },
             query: {
               page: params.page,
               page_size: params.pageSize,
@@ -100,7 +108,7 @@ export function useRuns(
         }),
       ),
     placeholderData: keepPreviousData,
-    enabled: branch !== '',
+    enabled: target !== '',
     ...options,
   })
 }
@@ -162,29 +170,29 @@ export function useRunTest(uid: string, testCaseId: number | null) {
   })
 }
 
-export function useMatrix(branch: string, limit = 30) {
+export function useMatrix(target: string, limit = 30) {
   return useQuery({
-    queryKey: ['matrix', branch, limit],
+    queryKey: ['matrix', target, limit],
     queryFn: async () =>
       unwrap(
-        await client.GET('/api/targets/{branch}/matrix', {
-          params: { path: { branch }, query: { limit } },
+        await client.GET('/api/targets/{code}/matrix', {
+          params: { path: { code: target }, query: { limit } },
         }),
       ),
-    enabled: branch !== '',
+    enabled: target !== '',
   })
 }
 
-export function useTrend(branch: string, limit = 90) {
+export function useTrend(target: string, limit = 90) {
   return useQuery({
-    queryKey: ['trend', branch, limit],
+    queryKey: ['trend', target, limit],
     queryFn: async () =>
       unwrap(
-        await client.GET('/api/targets/{branch}/trend', {
-          params: { path: { branch }, query: { limit } },
+        await client.GET('/api/targets/{code}/trend', {
+          params: { path: { code: target }, query: { limit } },
         }),
       ),
-    enabled: branch !== '',
+    enabled: target !== '',
   })
 }
 
@@ -279,13 +287,13 @@ export function useLogout() {
   })
 }
 
-export function useRerun(branch: string) {
+export function useRerun(target: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async () => {
       // A JSON content type is required by the endpoint (its CSRF protection).
-      const { data, error, response } = await client.POST('/api/targets/{branch}/runs', {
-        params: { path: { branch } },
+      const { data, error, response } = await client.POST('/api/targets/{code}/runs', {
+        params: { path: { code: target } },
         headers: { 'Content-Type': 'application/json' },
       })
       if (!response.ok || data === undefined) {
@@ -294,7 +302,7 @@ export function useRerun(branch: string) {
       return data
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['runs', branch] })
+      void queryClient.invalidateQueries({ queryKey: ['runs', target] })
       void queryClient.invalidateQueries({ queryKey: ['targets'] })
     },
   })

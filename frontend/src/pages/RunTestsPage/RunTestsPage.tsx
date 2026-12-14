@@ -77,13 +77,13 @@ function parseStatuses(values: string[]): TestStatusName[] {
 function RunTestDrawer({
   uid,
   testCaseId,
-  branch,
+  target,
   packages,
   onClose,
 }: {
   uid: string
   testCaseId: number | null
-  branch: string
+  target: string
   packages: PackageOut[]
   onClose: () => void
 }) {
@@ -92,7 +92,7 @@ function RunTestDrawer({
   const junitUrl = safeApiUrl(selectedPackage?.artifacts.junit)
   const logUrl = safeApiUrl(selectedPackage?.artifacts.log)
   const historyHref = data
-    ? `/test-cases/${data.test_case_id}?${new URLSearchParams({ target: branch }).toString()}`
+    ? `/test-cases/${data.test_case_id}?${new URLSearchParams({ target }).toString()}`
     : '#'
 
   return (
@@ -244,7 +244,7 @@ function RunTestsContent({ uid }: { uid: string }) {
         breadcrumbs={[
           { label: 'Targets', to: '/' },
           ...(run
-            ? [{ label: run.branch, to: `/targets/${encodeURIComponent(run.branch)}` }]
+            ? [{ label: run.target_name, to: `/targets/${encodeURIComponent(run.target_code)}` }]
             : []),
           { label: `Run ${uid.slice(0, 8)}`, to: `/runs/${encodeURIComponent(uid)}` },
         ]}
@@ -315,7 +315,7 @@ function RunTestsContent({ uid }: { uid: string }) {
           <RunTestDrawer
             uid={uid}
             testCaseId={selectedTest}
-            branch={run?.branch ?? ''}
+            target={run?.target_code ?? ''}
             packages={run?.packages ?? []}
             onClose={() => setSelectedTest(null)}
           />
