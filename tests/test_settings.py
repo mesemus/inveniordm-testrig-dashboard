@@ -344,6 +344,39 @@ def test_testrig_config_must_not_contain_secrets(tmp_path, monkeypatch):
         load(tmp_path, monkeypatch, config)
 
 
+def test_a_target_can_have_its_own_testrig_config(tmp_path, monkeypatch):
+    own = {"github": [{"org": "oarepo"}], "seed_repository": {"install": ["./run.sh"]}}
+    config = with_targets(
+        {
+            "code": "oarepo",
+            "branch": "v14.0-development",
+            "schedule": "@daily",
+            "testrig_config": own,
+        }
+    )
+
+    settings = load(tmp_path, monkeypatch, config)
+
+    assert settings.target("oarepo").testrig_config == own
+    assert settings.testrig_config is None
+
+
+@pytest.mark.parametrize(
+    ("own", "message"),
+    [
+        ({"seed_repository": {}}, "complete testrig config"),
+        ({"github": [], "seed_repository": {}, "env": {"GH_TOKEN": "x"}}, "GH_TOKEN"),
+    ],
+)
+def test_a_targets_testrig_config_is_checked_like_the_global_one(
+    tmp_path, monkeypatch, own, message
+):
+    config = with_targets({"branch": "master", "schedule": "@daily", "testrig_config": own})
+
+    with pytest.raises(ValidationError, match=message):
+        load(tmp_path, monkeypatch, config)
+
+
 def test_s3_public_endpoint_is_unset_by_default(tmp_path, monkeypatch):
     assert load(tmp_path, monkeypatch).s3_public_endpoint_url is None
 

@@ -50,6 +50,44 @@ config:
       schedule: "0 2 * * *"
       # Extra `invenio-testrig github` options (see `invenio-testrig github --help`).
       testrig_args: ["--patch-mode", "pinned"]
+    # CESNET Invenio 14.0 (oarepo-* and ccmm-* packages, based on InvenioRDM 14.0).
+    oarepo-14.0:
+      name: OARepo reference repository v14.0
+      seed_repository: oarepo/oarepo-reference-repo
+      runner_repository: mesemus/itd-runner
+      branch: v14.0-development
+      schedule: "0 4 * * *"
+      testrig_args: ["--patch-mode", "pinned"]
+      # This target's own testrig config (replaces the global one). seed_repository.git is set
+      # by dispatch from seed_repository@branch. Shown on every run: never put secrets here.
+      testrig_config:
+        # Test the exact versions locked in the seed's uv.lock, not the default branches
+        # (which already target InvenioRDM 15).
+        patch_mode: pinned
+        # oarepo (+rdm builds), patched invenio packages and invenio-cli live in the CESNET
+        # GitLab PyPI registry, not on public PyPI. Passed to every uv call testrig makes.
+        env:
+          UV_EXTRA_INDEX_URL: https://gitlab.cesnet.cz/api/v4/projects/1408/packages/pypi/simple
+          PIP_EXTRA_INDEX_URL: https://gitlab.cesnet.cz/api/v4/projects/1408/packages/pypi/simple
+        github:
+          # ccmm-* packages live in the NRP-CZ organization
+          - org: NRP-CZ
+            include: ["ccmm-.*"]
+            install: [./run.sh, venv]
+            test: [./run.sh, test]
+            extras: [tests]
+          - org: oarepo
+            include: ["oarepo-.*"]
+            exclude:
+              - oarepo-reference-repo        # the seed repository itself
+              - oarepo-invenio-typing-stubs  # type stubs only, no test suite
+            install: [./run.sh, venv]
+            test: [./run.sh, test]
+            extras: [tests]
+        seed_repository:
+          install: [./run.sh, install]
+          test: []      # no e2e: testrig defaults a missing e2e to none
+        test_timeout: 90
   maintainers:
     - mesemus
   # Must stay true: the chart refuses to render with require_login: false.

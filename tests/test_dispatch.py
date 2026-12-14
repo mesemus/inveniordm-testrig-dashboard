@@ -570,6 +570,70 @@ def test_command_uses_config_file_with_custom_config(settings, tmp_path):
     assert "--repository" not in command
 
 
+def test_a_targets_own_testrig_config_replaces_the_global_one(settings, tmp_path):
+    own = {
+        "patch_mode": "pinned",
+        "github": [{"org": "oarepo", "include": ["oarepo-.*"]}],
+        "seed_repository": {"install": ["./run.sh", "install"]},
+    }
+    oarepo = configured("oarepo-14.0", "v14.0-development")._replace(testrig_config=own)
+    with_global = settings.model_copy(
+        update={"testrig_config": {"github": [{"org": "global"}], "seed_repository": {}}}
+    )
+
+    for current in (settings, with_global):
+        config = build_testrig_config(current, oarepo)
+        text = render_testrig_config(current, oarepo)
+        command = build_testrig_command(current, tmp_path / "testrig.yaml", oarepo, RUN_UID)
+
+        assert config["github"] == [{"org": "oarepo", "include": ["oarepo-.*"]}]
+        assert config["patch_mode"] == "pinned"
+        assert config["seed_repository"] == {
+            "install": ["./run.sh", "install"],
+            "git": f"{SEED}@v14.0-development",
+        }
+        assert not text.startswith("# testrig built-in defaults")
+        assert "--config-file" in command
+        assert "--repository" not in command
+    # The target's config is copied, never modified.
+    assert "git" not in own["seed_repository"]
+    # Other targets keep testrig's defaults.
+    assert render_testrig_config(settings, MASTER).startswith("# testrig built-in defaults")
+
+
+def test_dispatch_uses_the_targets_testrig_config_by_code(
+    make_target, engine, session_factory, settings
+):
+    make_target("oarepo-14.0", branch="v14.0-development")
+    own = {"github": [{"org": "oarepo"}], "seed_repository": {"test": []}}
+    configured_settings = settings.model_copy(
+        update={
+            "targets": {
+                "oarepo-14.0": Target(
+                    seed_repository=SEED,
+                    runner_repository=RUNNER,
+                    branch="v14.0-development",
+                    schedule="0 1 * * *",
+                    testrig_config=own,
+                )
+            }
+        }
+    )
+    fake = FakeRunner()
+
+    dispatch_tick(engine, session_factory, configured_settings, NOW, fake)
+
+    (job,) = fake.jobs
+    assert "--config-file" in job.command
+    assert fake.configs[0] == {
+        "github": [{"org": "oarepo"}],
+        "seed_repository": {"test": [], "git": f"{SEED}@v14.0-development"},
+    }
+    with session_factory() as session:
+        stored = session.scalars(select(Run.testrig_config)).one()
+    assert yaml.safe_load(stored) == fake.configs[0]
+
+
 def test_dashboard_secrets_are_not_passed_to_testrig(
     make_target, engine, session_factory, settings, monkeypatch
 ):

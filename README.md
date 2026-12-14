@@ -389,6 +389,8 @@ and in alerts. It has its own **seed repository** and branch, and the **runner r
 (several targets may share one). `name` is the human name shown in the UI and Discord digests (defaults to the
 code); it can change freely, while changing a code starts a new target with an empty history (the old one is
 kept, disabled). The same branch may appear in two targets (e.g. with different `testrig_args`).
+A target may have its own complete `testrig_config` (e.g. other GitHub orgs, a package index in `env`), which
+replaces the global one for that target; its seed `git` is always set from `seed_repository@branch`.
 
 ```yaml
 targets:

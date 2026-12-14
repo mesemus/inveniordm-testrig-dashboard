@@ -38,6 +38,11 @@ targets:
     # enabled: false   # keep history, stop scheduling new runs
     # Extra `invenio-testrig github` options for this target:
     # testrig_args: ["--patch-mode", "pinned"]
+    # A complete testrig config for this target only (replaces testrig_config above; the
+    # seed's git is still set from seed_repository@branch). Public: never put secrets here.
+    # testrig_config:
+    #   github: [{org: oarepo, include: ["oarepo-.*"]}]
+    #   seed_repository: {install: [./run.sh, install]}
 
 # GitHub logins allowed to trigger manual re-runs.
 maintainers: []

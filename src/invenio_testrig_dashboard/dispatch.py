@@ -229,7 +229,8 @@ class _TargetInfo(NamedTuple):
     enabled: bool
 
     def configured(self, settings: Settings) -> ConfiguredTarget | None:
-        """What to dispatch: the synced row, plus the config's testrig_args (not stored).
+        """What to dispatch: the synced row, plus the config's testrig_args and testrig_config
+        (not stored on the row).
 
         None when the row has no repositories (a legacy target no configured target adopted).
         """
@@ -243,6 +244,7 @@ class _TargetInfo(NamedTuple):
             schedule=self.schedule,
             enabled=self.enabled,
             testrig_args=configured.testrig_args if configured is not None else [],
+            testrig_config=configured.testrig_config if configured is not None else None,
             seed_repository=self.seed_repository,
             runner_repository=self.runner_repository,
         )
@@ -285,10 +287,14 @@ def _seed(target: ConfiguredTarget) -> str:
     return f"{target.seed_repository}@{target.branch}"
 
 
+def _base_config(settings: Settings, target: ConfiguredTarget) -> dict[str, Any] | None:
+    """The target's own testrig config, else the global one; None means testrig's defaults."""
+    return target.testrig_config if target.testrig_config is not None else settings.testrig_config
+
+
 def build_testrig_config(settings: Settings, target: ConfiguredTarget) -> dict[str, Any]:
     """The effective testrig config for one run: base config with the seed overridden."""
-    base = settings.testrig_config if settings.testrig_config is not None else {}
-    config = copy.deepcopy(base)
+    config = copy.deepcopy(_base_config(settings, target) or {})
     seed = config.get("seed_repository")
     if not isinstance(seed, dict):
         seed = {}
@@ -300,7 +306,7 @@ def build_testrig_config(settings: Settings, target: ConfiguredTarget) -> dict[s
 def render_testrig_config(settings: Settings, target: ConfiguredTarget) -> str:
     """The YAML stored on the run. The header records the default-config mode honestly."""
     text = yaml.safe_dump(build_testrig_config(settings, target), sort_keys=False)
-    return DEFAULT_CONFIG_HEADER + text if settings.testrig_config is None else text
+    return DEFAULT_CONFIG_HEADER + text if _base_config(settings, target) is None else text
 
 
 def build_testrig_command(
@@ -327,7 +333,7 @@ def build_testrig_command(
         testrig_ref(),
         "--ignore-uv-lock",
     ]
-    if settings.testrig_config is not None:
+    if _base_config(settings, target) is not None:
         command += ["--config-file", str(config_path)]
     else:
         # testrig does not merge a partial config with its defaults. --repository

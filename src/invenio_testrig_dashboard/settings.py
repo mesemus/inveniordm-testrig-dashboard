@@ -52,6 +52,24 @@ def _find_secret_like_key(value: Any) -> str | None:
     return None
 
 
+def _check_testrig_config(value: dict[str, Any] | None) -> dict[str, Any] | None:
+    """A complete testrig config without secrets (it is stored on every run, shown publicly)."""
+    if value is None:
+        return None
+    if not isinstance(value.get("github"), list) or not isinstance(
+        value.get("seed_repository"), dict
+    ):
+        raise ValueError(
+            "testrig_config must be a complete testrig config with 'github' and 'seed_repository'"
+        )
+    secret_key = _find_secret_like_key(value)
+    if secret_key is not None:
+        raise ValueError(
+            f"testrig_config must not contain secrets (key {secret_key!r}); it is public"
+        )
+    return value
+
+
 class ConfigError(ValueError):
     """The configuration file is missing or cannot be used."""
 
@@ -104,6 +122,14 @@ class Target(BaseModel):
     enabled: bool = True
     # Extra `invenio-testrig github` options for this target, e.g. ["--patch-mode", "pinned"].
     testrig_args: list[str] = Field(default_factory=list)
+    # A complete testrig config for this target only, replacing the global `testrig_config`.
+    # The seed's `git` is always set from seed_repository@branch. Public: never put secrets here.
+    testrig_config: dict[str, Any] | None = None
+
+    @field_validator("testrig_config")
+    @classmethod
+    def _testrig_config_shape(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
+        return _check_testrig_config(value)
 
     @field_validator("name")
     @classmethod
@@ -159,6 +185,8 @@ class ConfiguredTarget(NamedTuple):
     schedule: str
     enabled: bool
     testrig_args: list[str]
+    # The target's own testrig config (None: the global one, or testrig's defaults).
+    testrig_config: dict[str, Any] | None = None
 
 
 class Settings(BaseSettings):
@@ -215,21 +243,7 @@ class Settings(BaseSettings):
     @field_validator("testrig_config")
     @classmethod
     def _testrig_config_shape(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
-        if value is None:
-            return None
-        if not isinstance(value.get("github"), list) or not isinstance(
-            value.get("seed_repository"), dict
-        ):
-            raise ValueError(
-                "testrig_config must be a complete testrig config with 'github' and 'seed_repository'"
-            )
-        # The config is stored on every run and shown publicly by the dashboard.
-        secret_key = _find_secret_like_key(value)
-        if secret_key is not None:
-            raise ValueError(
-                f"testrig_config must not contain secrets (key {secret_key!r}); it is public"
-            )
-        return value
+        return _check_testrig_config(value)
 
     @field_validator("public_url")
     @classmethod
@@ -321,6 +335,7 @@ class Settings(BaseSettings):
                 schedule=target.schedule,
                 enabled=target.enabled,
                 testrig_args=list(target.testrig_args),
+                testrig_config=target.testrig_config,
             )
             for code, target in self.targets.items()
         ]
