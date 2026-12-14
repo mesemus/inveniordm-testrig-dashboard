@@ -52,7 +52,7 @@ config:
       testrig_args: ["--patch-mode", "pinned"]
     # CESNET Invenio 14.0 (oarepo-* and ccmm-* packages, based on InvenioRDM 14.0).
     oarepo-14.0:
-      name: OARepo reference repository v14.0
+      name: CESNET v14.0
       seed_repository: oarepo/oarepo-reference-repo
       runner_repository: mesemus/itd-runner
       branch: v14.0-development
