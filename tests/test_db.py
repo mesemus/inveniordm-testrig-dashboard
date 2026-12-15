@@ -335,9 +335,6 @@ def test_migration_0008_prefixes_audit_cases_with_their_ecosystem(engine):
             for package, classname, name, key in rows:
                 assert bytes(key) == case_key(package, classname, name)
 
-            # Severity is stored per result.
-            connection.execute(text("SELECT severity FROM test_result LIMIT 0"))
-
             command.downgrade(config, "0007")
 
             assert (
@@ -347,6 +344,38 @@ def test_migration_0008_prefixes_audit_cases_with_their_ecosystem(engine):
                 == "jinja2"
             )
             command.upgrade(config, "head")
+        finally:
+            transaction.rollback()
+
+
+def _has_severity(connection) -> bool:
+    return bool(
+        connection.execute(
+            text(
+                "SELECT count(*) FROM information_schema.columns "
+                "WHERE table_name = 'test_result' AND column_name = 'severity'"
+            )
+        ).scalar()
+    )
+
+
+@pytest.mark.parametrize("deployed_with_column", [False, True])
+def test_migration_0009_adds_severity_whatever_0008_did(engine, deployed_with_column):
+    """v0.8.1's 0008 had no severity column, v0.9.0's 0008 had one: 0009 handles both."""
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        try:
+            config = alembic_config(connection)
+            command.downgrade(config, "0008")
+            assert not _has_severity(connection)
+            if deployed_with_column:
+                connection.execute(text("ALTER TABLE test_result ADD COLUMN severity TEXT"))
+
+            command.upgrade(config, "head")
+            assert _has_severity(connection)
+
+            command.downgrade(config, "0008")
+            assert not _has_severity(connection)
         finally:
             transaction.rollback()
 

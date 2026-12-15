@@ -1,4 +1,4 @@
-"""audit cases carry their ecosystem; audit results their severity
+"""audit cases carry their ecosystem
 
 Revision ID: 0008
 Revises: 0007
@@ -8,14 +8,10 @@ testrig now audits JavaScript (pnpm audit) besides Python (pip-audit), and the d
 vulnerability case's class ``ecosystem/package`` (parsing._audit_cases). The existing audit cases
 were all Python: rename them to ``python/<package>`` and recompute their key, so their history
 continues instead of showing every open vulnerability as fixed and new again.
-
-testrig also reports each vulnerability's severity (low / moderate / high / critical). It is
-stored per result, not in the case's identity: advisories get rescored.
 """
 
 from collections.abc import Sequence
 
-import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0008"
@@ -34,7 +30,6 @@ SUITE_CLASSNAME = "<suite>"
 
 
 def upgrade() -> None:
-    op.add_column("test_result", sa.Column("severity", sa.Text(), nullable=True))
     op.execute(
         "UPDATE test_case SET classname = 'python/' || classname "  # noqa: S608 (constant SQL)
         f"WHERE package = 'audit' AND classname <> '{SUITE_CLASSNAME}'"
@@ -43,7 +38,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_column("test_result", "severity")
     op.execute(
         "UPDATE test_case SET classname = substr(classname, length('python/') + 1) "
         "WHERE package = 'audit' AND classname LIKE 'python/%'"
