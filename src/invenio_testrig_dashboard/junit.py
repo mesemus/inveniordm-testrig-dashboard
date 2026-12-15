@@ -40,6 +40,8 @@ class ParsedCase:
     status: TestStatus
     duration_s: float | None
     message: str | None
+    # Audit findings only: low / moderate / high / critical, None when unknown.
+    severity: str | None = None
 
 
 @dataclass(frozen=True)

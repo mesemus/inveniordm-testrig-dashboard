@@ -722,6 +722,8 @@ export interface components {
             has_message: boolean;
             /** Flaky */
             flaky: boolean;
+            /** Severity */
+            severity: string | null;
         };
         /** TestResultDetail */
         TestResultDetail: {
@@ -738,6 +740,8 @@ export interface components {
             duration_s: number | null;
             /** Message */
             message: string | null;
+            /** Severity */
+            severity: string | null;
         };
         /**
          * TestStatusName

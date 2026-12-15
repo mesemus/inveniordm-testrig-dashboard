@@ -174,6 +174,7 @@ class TestListItem(BaseModel):
     duration_s: float | None
     has_message: bool
     flaky: bool
+    severity: str | None
 
 
 class TestResultDetail(BaseModel):
@@ -184,6 +185,7 @@ class TestResultDetail(BaseModel):
     status: TestStatusName
     duration_s: float | None
     message: str | None
+    severity: str | None
 
 
 class TestCaseOut(BaseModel):

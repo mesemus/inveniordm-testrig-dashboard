@@ -143,6 +143,7 @@ def run_tests(
             TestResult.status,
             TestResult.duration_s,
             TestResult.message.is_not(None).label("has_message"),
+            TestResult.severity,
         )
         .join(TestCase, TestCase.id == TestResult.test_case_id)
         .where(TestResult.run_id == run.id)
@@ -179,6 +180,7 @@ def run_tests(
                 duration_s=row.duration_s,
                 has_message=row.has_message,
                 flaky=row.test_case_id in flaky,
+                severity=row.severity,
             )
             for row in rows
         ],
@@ -202,6 +204,7 @@ def run_test_detail(
             TestResult.status,
             TestResult.duration_s,
             TestResult.message,
+            TestResult.severity,
         )
         .join(TestCase, TestCase.id == TestResult.test_case_id)
         .where(TestResult.run_id == run.id, TestResult.test_case_id == test_case_id)
@@ -216,4 +219,5 @@ def run_test_detail(
         status=TestStatusName.of(row.status),
         duration_s=row.duration_s,
         message=row.message,
+        severity=row.severity,
     )

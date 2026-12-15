@@ -208,6 +208,8 @@ class TestResult(Base):
     status: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     duration_s: Mapped[float | None] = mapped_column(REAL)
     message: Mapped[str | None] = mapped_column(Text)
+    # Audit findings only (low / moderate / high / critical); per run, as advisories get rescored.
+    severity: Mapped[str | None] = mapped_column(Text)
 
     __table_args__ = (
         CheckConstraint("status BETWEEN 0 AND 3", name="status_range"),

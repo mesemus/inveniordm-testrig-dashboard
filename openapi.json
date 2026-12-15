@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Invenio Testrig Dashboard API",
-    "version": "0.8.1"
+    "version": "0.9.0"
   },
   "paths": {
     "/api/health": {
@@ -2444,6 +2444,17 @@
           "flaky": {
             "type": "boolean",
             "title": "Flaky"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
           }
         },
         "type": "object",
@@ -2455,7 +2466,8 @@
           "status",
           "duration_s",
           "has_message",
-          "flaky"
+          "flaky",
+          "severity"
         ],
         "title": "TestListItem"
       },
@@ -2501,6 +2513,17 @@
               }
             ],
             "title": "Message"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
           }
         },
         "type": "object",
@@ -2511,7 +2534,8 @@
           "name",
           "status",
           "duration_s",
-          "message"
+          "message",
+          "severity"
         ],
         "title": "TestResultDetail"
       },

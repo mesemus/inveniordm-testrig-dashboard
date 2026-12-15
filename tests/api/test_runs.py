@@ -1,11 +1,15 @@
+import json
+import shutil
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import update
 
+from invenio_testrig_dashboard.ingest import store_run
 from invenio_testrig_dashboard.models import Run
 from invenio_testrig_dashboard.runs import mark_infra_error
 from invenio_testrig_dashboard.status import RunStatus
 from invenio_testrig_dashboard.status import TestStatus as TS
+from tests.conftest import FIXTURES
 
 BASE = datetime(2026, 11, 13, 1, 0, tzinfo=UTC)
 P = int(TS.PASSED)
@@ -84,6 +88,40 @@ def test_page_and_filter_bounds(client, make_run):
     assert (
         client.get(f"/api/runs/{run.uid}/tests", params={"package": "x" * 201}).status_code == 422
     )
+
+
+def test_audit_findings_carry_their_severity(
+    client, make_run, session_factory, s3, settings, tmp_path
+):
+    report = tmp_path / "report"
+    shutil.copytree(FIXTURES / "ok", report)
+    data = json.loads((report / "data.json").read_text())
+    side = {"package": {"reference": {"package": "inveniordm-reference-repo"}}}
+    data["repository_audit"] = {
+        "artefact_dir": "artifacts/audit",
+        "has_original_junit": False,
+        "has_patched_junit": False,
+        "original": {"status": "skipped", **side},
+        "patched": {"status": "failed", **side},
+    }
+    data["audit_vulnerabilities"] = [
+        {"package": "jinja2", "version": "3.1.4", "id": "GHSA-a", "severity": "high"},
+        {"package": "lodash", "ecosystem": "javascript", "id": "GHSA-b"},
+    ]
+    (report / "data.json").write_text(json.dumps(data))
+    run = make_run()
+    store_run(session_factory, s3, settings, run, report, alert=False)
+
+    items = client.get(f"/api/runs/{run.uid}/tests", params={"package": "audit"}).json()["items"]
+
+    assert [(item["classname"], item["severity"]) for item in items] == [
+        ("javascript/lodash", None),
+        ("python/jinja2", "high"),
+    ]
+    jinja = next(item for item in items if item["name"] == "GHSA-a")
+    detail = client.get(f"/api/runs/{run.uid}/tests/{jinja['test_case_id']}").json()
+    assert detail["severity"] == "high"
+    assert "severity: high" in detail["message"]
 
 
 def test_run_tests_group_by_classname_within_a_status(client, make_run):

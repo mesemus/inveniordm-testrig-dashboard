@@ -335,6 +335,9 @@ def test_migration_0008_prefixes_audit_cases_with_their_ecosystem(engine):
             for package, classname, name, key in rows:
                 assert bytes(key) == case_key(package, classname, name)
 
+            # Severity is stored per result.
+            connection.execute(text("SELECT severity FROM test_result LIMIT 0"))
+
             command.downgrade(config, "0007")
 
             assert (

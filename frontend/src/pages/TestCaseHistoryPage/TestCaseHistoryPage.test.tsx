@@ -43,6 +43,7 @@ const FAILURE: TestResultDetail = {
   status: 'failed',
   duration_s: 1,
   message: 'AssertionError: boom',
+  severity: null,
 }
 
 function history(statuses: Array<'passed' | 'failed' | 'error' | 'skipped' | null>): HistoryOut {

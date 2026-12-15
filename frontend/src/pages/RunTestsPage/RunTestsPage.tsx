@@ -28,6 +28,7 @@ import { clip, formatDurationSeconds, safeApiUrl } from '../../components/format
 import { CLICKABLE_ROWS_SX, rowActivation } from '../../components/grid'
 import { PageError, PageLoading } from '../../components/PageState'
 import { PageHeader } from '../../components/PageHeader'
+import { Severity } from '../../components/Severity'
 import { Status, statusLabel } from '../../components/Status'
 import { PAGE_SIZES, readPagination, useQueryParams } from '../../hooks/useQueryParams'
 import { NotFoundPage } from '../NotFoundPage/NotFoundPage'
@@ -57,9 +58,14 @@ const COLUMNS: GridColDef<TestListItem>[] = [
     flex: 1,
     minWidth: 260,
     renderCell: (params) => (
-      <Tooltip title={clip(params.row.name)}>
-        <span>{params.row.name}</span>
-      </Tooltip>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', height: '100%' }}>
+        <Tooltip title={clip(params.row.name)}>
+          <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {params.row.name}
+          </Box>
+        </Tooltip>
+        <Severity severity={params.row.severity} />
+      </Stack>
     ),
   },
   {
@@ -111,6 +117,7 @@ function RunTestDrawer({
           <>
             <Stack direction="row" spacing={1} sx={{ mb: 1, alignItems: 'center' }}>
               <Status status={data.status} />
+              <Severity severity={data.severity} />
               <Typography variant="body2">{data.package}</Typography>
               <Typography variant="body2" color="text.secondary">
                 {formatDurationSeconds(data.duration_s)}

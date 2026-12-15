@@ -20,6 +20,7 @@ MAX_PACKAGE_NAME_BYTES = 200  # indexed in package_result, so keep it Postgres-i
 MAX_DATA_JSON_BYTES = 50 * 1024 * 1024
 RESERVED_PACKAGE_NAMES = {"e2e", "repo", "audit"}
 MAX_AUDIT_NAME_LENGTH = 200
+MAX_SEVERITY_LENGTH = 20
 SUITE_CLASSNAME = "<suite>"
 SUITE_MESSAGE = "package failed but no test failed, e.g. collection error or a failing step outside pytest, see log"
 
@@ -96,6 +97,15 @@ class AuditVulnerability(_Model):
     aliases: list[Text] = Field(default_factory=list)
     fix_versions: list[Text] = Field(default_factory=list)
     description: Text | None = None
+    # GitHub advisory scale (low / moderate / high / critical); None when testrig doesn't know it.
+    severity: Text | None = Field(default=None, max_length=MAX_SEVERITY_LENGTH)
+
+    @field_validator("severity")
+    @classmethod
+    def _lowercase_severity(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return value.strip().lower() or None
 
 
 class DataJson(_Model):
@@ -293,7 +303,8 @@ def _audit_cases(vulnerabilities: list[AuditVulnerability]) -> tuple[ParsedCase,
         version = f"=={vuln.version}" if vuln.version else ""
         fixed = ", ".join(vuln.fix_versions) or "no fix available"
         aliases = f" ({', '.join(vuln.aliases)})" if vuln.aliases else ""
-        message = f"{vuln.package}{version}: {vuln.id}{aliases}, fixed in: {fixed}"
+        severity = f", severity: {vuln.severity}" if vuln.severity else ""
+        message = f"{vuln.package}{version}: {vuln.id}{aliases}{severity}, fixed in: {fixed}"
         if vuln.description:
             message += f"\n\n{vuln.description}"
         cases.append(
@@ -303,6 +314,7 @@ def _audit_cases(vulnerabilities: list[AuditVulnerability]) -> tuple[ParsedCase,
                 status=TestStatus.FAILED,
                 duration_s=None,
                 message=message[:MAX_MESSAGE_LENGTH],
+                severity=vuln.severity,
             )
         )
     return tuple(cases)

@@ -54,6 +54,7 @@ TMP_CASES = Table(
     Column("status", SmallInteger),
     Column("duration_s", REAL),
     Column("message", Text),
+    Column("severity", Text),
     prefixes=["TEMPORARY"],
     postgresql_on_commit="DROP",
 )
@@ -204,6 +205,7 @@ def _write_rows(session: Session, run_id: int, parsed: ParsedRun) -> _Summary:
                     int(case.status),
                     case.duration_s,
                     case.message,
+                    case.severity,
                 )
             )
 
@@ -229,13 +231,14 @@ def _write_rows(session: Session, run_id: int, parsed: ParsedRun) -> _Summary:
 
     session.execute(
         insert(TestResult).from_select(
-            ["run_id", "test_case_id", "status", "duration_s", "message"],
+            ["run_id", "test_case_id", "status", "duration_s", "message", "severity"],
             select(
                 literal(run_id),
                 TestCase.id,
                 TMP_CASES.c.status,
                 TMP_CASES.c.duration_s,
                 TMP_CASES.c.message,
+                TMP_CASES.c.severity,
             ).join(TestCase, TestCase.key_hash == TMP_CASES.c.key_hash),
         )
     )

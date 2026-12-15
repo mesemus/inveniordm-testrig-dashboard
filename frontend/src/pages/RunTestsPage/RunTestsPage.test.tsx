@@ -78,6 +78,7 @@ const ITEM: TestListItem = {
   duration_s: 0.5,
   has_message: true,
   flaky: false,
+  severity: null,
 }
 
 const DETAIL: TestResultDetail = {
@@ -88,6 +89,7 @@ const DETAIL: TestResultDetail = {
   status: 'failed',
   duration_s: 0.5,
   message: 'AssertionError: boom',
+  severity: null,
 }
 
 describe('RunTestsPage', () => {
@@ -185,6 +187,22 @@ describe('RunTestsPage', () => {
     renderRoute(<RunTestsPage />, { route: ROUTE, path: '/runs/:uid/tests' })
 
     expect(screen.getByText('test_a').tagName).toBe('SPAN')
+  })
+
+  it('shows the severity of an audit finding in the list and the drawer', async () => {
+    const finding = { ...ITEM, package: 'audit', classname: 'python/jinja2', name: 'GHSA-a' }
+    vi.mocked(useRunTests).mockReturnValue(
+      queryResult({ items: [{ ...finding, severity: 'high' }], total: 1, page: 0, page_size: 50 }),
+    )
+    vi.mocked(useRunTest).mockReturnValue(queryResult({ ...DETAIL, ...finding, severity: 'high' }))
+    const user = userEvent.setup()
+    renderRoute(<RunTestsPage />, { route: ROUTE, path: '/runs/:uid/tests' })
+
+    expect(screen.getByText('High')).toBeInTheDocument()
+
+    await user.click(screen.getByTestId('grid-row-0'))
+
+    expect(await screen.findAllByText('High')).toHaveLength(2)
   })
 
   it('opens the drawer with the message and links when a row is clicked', async () => {

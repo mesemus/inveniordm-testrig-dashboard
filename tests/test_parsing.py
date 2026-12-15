@@ -366,6 +366,7 @@ def test_audit_vulnerabilities_become_failing_cases(tmp_path):
                 "aliases": ["CVE-2024-56201"],
                 "fix_versions": ["3.1.5"],
                 "description": "Sandbox breakout.",
+                "severity": "Moderate",
             },
             {"package": "foo", "version": "1.0", "id": "PYSEC-1", "fix_versions": []},
             {
@@ -392,8 +393,11 @@ def test_audit_vulnerabilities_become_failing_cases(tmp_path):
         Status.FAILED,
     )
     assert jinja.message == (
-        "jinja2==3.1.4: GHSA-q2x7-8rv6-6q7h (CVE-2024-56201), fixed in: 3.1.5\n\nSandbox breakout."
+        "jinja2==3.1.4: GHSA-q2x7-8rv6-6q7h (CVE-2024-56201), severity: moderate, fixed in: 3.1.5"
+        "\n\nSandbox breakout."
     )
+    # Normalized to lowercase; testrig gives none when it can't find the advisory.
+    assert (jinja.severity, foo.severity) == ("moderate", None)
     assert foo.message == "foo==1.0: PYSEC-1, fixed in: no fix available"
     assert (lodash.classname, lodash.name) == ("javascript/lodash", "GHSA-35jh-r3h4-6jhm")
 
