@@ -156,7 +156,7 @@ def run_tests(
         stmt = stmt.where(TestCase.name.icontains(q, autoescape=True))
 
     column = SORT_COLUMNS[sort]
-    tie_breakers = (TestCase.package, TestCase.name, TestCase.id)
+    tie_breakers = (TestCase.package, TestCase.classname, TestCase.name, TestCase.id)
     stmt = stmt.order_by(
         column.asc() if order == "asc" else column.desc(),
         *(breaker for breaker in tie_breakers if breaker is not column),

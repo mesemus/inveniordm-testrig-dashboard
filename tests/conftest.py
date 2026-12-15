@@ -120,19 +120,20 @@ def _truncate_all(session_factory: sessionmaker[Session]) -> None:
 def _add_results(
     session_factory: sessionmaker[Session], run_id: int, results: dict[str, int]
 ) -> None:
-    """Insert test results from ``{"pkg::name": status}`` (scenario helper)."""
+    """Insert test results from ``{"pkg::name": status}`` or ``{"pkg::class::name": status}``."""
     with session_factory() as session, session.begin():
         for key, result_status in results.items():
-            package, separator, name = key.partition("::")
+            package, separator, rest = key.partition("::")
+            classname, _, name = rest.rpartition("::")
             if not separator or not package or not name:
                 raise ValueError(f"results keys look like 'package::test_name', not {key!r}")
-            key_hash = case_key(package, "", name)
+            key_hash = case_key(package, classname, name)
             session.execute(
                 pg_insert(TestCase)
                 .values(
                     key_hash=key_hash,
                     package=package,
-                    classname="",
+                    classname=classname,
                     name=name,
                     first_seen_run_id=run_id,
                 )

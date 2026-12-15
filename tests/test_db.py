@@ -286,6 +286,68 @@ def test_migration_0007_codes_existing_targets_after_their_branch(engine):
             transaction.rollback()
 
 
+def test_migration_0008_prefixes_audit_cases_with_their_ecosystem(engine):
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        try:
+            config = alembic_config(connection)
+            command.downgrade(config, "0007")
+            target_id = connection.execute(
+                text(
+                    "INSERT INTO target (code, name, branch, schedule, enabled) "
+                    "VALUES ('m', 'm', 'm', '0 1 * * *', true) RETURNING id"
+                )
+            ).scalar_one()
+            run_id = connection.execute(
+                text(
+                    "INSERT INTO run (uid, target_id, status, trigger, testrig_ref) "
+                    "VALUES (:uid, :target, 'queued', 'schedule', 'v1') RETURNING id"
+                ),
+                {"uid": uuid.uuid4(), "target": target_id},
+            ).scalar_one()
+            cases = [("audit", "jinja2", "GHSA-1"), ("audit", "<suite>", "<suite>")]
+            cases.append(("pkg", "tests.t", "test_a"))
+            for package, classname, name in cases:
+                connection.execute(
+                    text(
+                        "INSERT INTO test_case (package, classname, name, key_hash, "
+                        "first_seen_run_id) VALUES (:p, :c, :n, :k, :run)"
+                    ),
+                    {
+                        "p": package,
+                        "c": classname,
+                        "n": name,
+                        "k": case_key(package, classname, name),
+                        "run": run_id,
+                    },
+                )
+
+            command.upgrade(config, "head")
+
+            rows = connection.execute(
+                text("SELECT package, classname, name, key_hash FROM test_case")
+            ).all()
+            assert sorted((p, c, n) for p, c, n, _ in rows) == [
+                ("audit", "<suite>", "<suite>"),
+                ("audit", "python/jinja2", "GHSA-1"),
+                ("pkg", "tests.t", "test_a"),
+            ]
+            for package, classname, name, key in rows:
+                assert bytes(key) == case_key(package, classname, name)
+
+            command.downgrade(config, "0007")
+
+            assert (
+                connection.execute(
+                    text("SELECT classname FROM test_case WHERE name = 'GHSA-1'")
+                ).scalar_one()
+                == "jinja2"
+            )
+            command.upgrade(config, "head")
+        finally:
+            transaction.rollback()
+
+
 class _BrokenUnlockConnection:
     def __enter__(self):
         return self

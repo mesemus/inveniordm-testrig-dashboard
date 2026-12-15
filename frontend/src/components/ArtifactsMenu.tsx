@@ -13,7 +13,7 @@ const LABELS: Record<string, string> = {
   top_commits: 'Top commits',
   playwright_report: 'Playwright report',
   server_log: 'Server log',
-  audit_json: 'pip-audit JSON',
+  audit_json: 'Audit JSON',
 }
 
 const ORDER = Object.keys(LABELS)

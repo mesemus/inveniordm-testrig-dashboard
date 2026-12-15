@@ -86,6 +86,28 @@ def test_page_and_filter_bounds(client, make_run):
     )
 
 
+def test_run_tests_group_by_classname_within_a_status(client, make_run):
+    """Audit findings (class = ecosystem/package) come out grouped by ecosystem."""
+    run = make_run(
+        "master",
+        BASE,
+        status=RunStatus.COMPLETED,
+        results={
+            "audit::python/jinja2::GHSA-a": F,
+            "audit::javascript/lodash::GHSA-b": F,
+            "audit::python/foo::GHSA-c": F,
+        },
+    )
+
+    body = client.get(f"/api/runs/{run.uid}/tests").json()
+
+    assert [item["classname"] for item in body["items"]] == [
+        "javascript/lodash",
+        "python/foo",
+        "python/jinja2",
+    ]
+
+
 def test_run_tests_default_order_and_filters(client, make_run):
     run = make_run(
         "master",

@@ -290,7 +290,7 @@ wheels = [
 [[package]]
 name = "invenio-testrig"
 version = "0.1.0"
-source = { git = "https://github.com/oarepo/invenio-testrig?rev=92be89bda8e264b6d7ffb7bbc9dd4ec79558a7b5#92be89bda8e264b6d7ffb7bbc9dd4ec79558a7b5" }
+source = { git = "https://github.com/oarepo/invenio-testrig?rev=3da8e56c475e7b01387095dfd407a1bb9b6f35b1#3da8e56c475e7b01387095dfd407a1bb9b6f35b1" }
 dependencies = [
     { name = "black" },
     { name = "click" },
@@ -307,7 +307,7 @@ dependencies = [
 
 [[package]]
 name = "invenio-testrig-dashboard"
-version = "0.8.0"
+version = "0.8.1"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
@@ -347,7 +347,7 @@ requires-dist = [
     { name = "defusedxml" },
     { name = "fastapi", specifier = ">=0.162.7" },
     { name = "httpx2", specifier = ">=2.16" },
-    { name = "invenio-testrig", git = "https://github.com/oarepo/invenio-testrig?rev=92be89bda8e264b6d7ffb7bbc9dd4ec79558a7b5" },
+    { name = "invenio-testrig", git = "https://github.com/oarepo/invenio-testrig?rev=3da8e56c475e7b01387095dfd407a1bb9b6f35b1" },
     { name = "itsdangerous", specifier = ">=2.2.0" },
     { name = "psycopg", extras = ["binary"] },
     { name = "pydantic" },

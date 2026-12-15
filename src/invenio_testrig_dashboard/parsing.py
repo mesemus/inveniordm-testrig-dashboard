@@ -86,9 +86,11 @@ class PackageEntry(_Model):
 
 
 class AuditVulnerability(_Model):
-    """One entry of testrig's ``audit_vulnerabilities`` (pip-audit's findings)."""
+    """One entry of testrig's ``audit_vulnerabilities`` (pip-audit and pnpm audit findings)."""
 
     package: Text = Field(min_length=1, max_length=MAX_AUDIT_NAME_LENGTH)
+    # "python" or "javascript"; older testrig versions only audited Python and omit the key.
+    ecosystem: Text = Field(default="python", min_length=1, max_length=MAX_AUDIT_NAME_LENGTH)
     version: Text | None = None
     id: Text = Field(min_length=1, max_length=MAX_AUDIT_NAME_LENGTH)
     aliases: list[Text] = Field(default_factory=list)
@@ -282,8 +284,9 @@ def _read_junit_data(directory: Path, prefix: str, has_junit: bool, where: str) 
 def _audit_cases(vulnerabilities: list[AuditVulnerability]) -> tuple[ParsedCase, ...]:
     """One failing case per vulnerability, so the tests list, test history and alerts show them.
 
-    classname = the vulnerable package (not its version): an upgrade that keeps the vulnerability
-    stays the same test case.
+    classname = ``ecosystem/package`` (not its version): an upgrade that keeps the vulnerability
+    stays the same test case, and sorting by classname groups the findings by ecosystem.
+    Migration 0008 renamed the older Python-only cases to this form.
     """
     cases = []
     for vuln in vulnerabilities:
@@ -295,7 +298,7 @@ def _audit_cases(vulnerabilities: list[AuditVulnerability]) -> tuple[ParsedCase,
             message += f"\n\n{vuln.description}"
         cases.append(
             ParsedCase(
-                classname=vuln.package,
+                classname=f"{vuln.ecosystem}/{vuln.package}",
                 name=vuln.id,
                 status=TestStatus.FAILED,
                 duration_s=None,

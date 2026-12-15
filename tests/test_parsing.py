@@ -368,6 +368,13 @@ def test_audit_vulnerabilities_become_failing_cases(tmp_path):
                 "description": "Sandbox breakout.",
             },
             {"package": "foo", "version": "1.0", "id": "PYSEC-1", "fix_versions": []},
+            {
+                "package": "lodash",
+                "version": "4.17.20",
+                "ecosystem": "javascript",
+                "id": "GHSA-35jh-r3h4-6jhm",
+                "fix_versions": ["4.17.21"],
+            },
         ],
     )
 
@@ -377,9 +384,10 @@ def test_audit_vulnerabilities_become_failing_cases(tmp_path):
     assert audit.side == "patched"
     assert audit.artifact_dir == "artifacts/audit"
     assert suite_cases(audit) == []
-    jinja, foo = audit.cases
+    jinja, foo, lodash = audit.cases
+    # The ecosystem defaults to python: older testrig versions only ran pip-audit.
     assert (jinja.classname, jinja.name, jinja.status) == (
-        "jinja2",
+        "python/jinja2",
         "GHSA-q2x7-8rv6-6q7h",
         Status.FAILED,
     )
@@ -387,6 +395,7 @@ def test_audit_vulnerabilities_become_failing_cases(tmp_path):
         "jinja2==3.1.4: GHSA-q2x7-8rv6-6q7h (CVE-2024-56201), fixed in: 3.1.5\n\nSandbox breakout."
     )
     assert foo.message == "foo==1.0: PYSEC-1, fixed in: no fix available"
+    assert (lodash.classname, lodash.name) == ("javascript/lodash", "GHSA-35jh-r3h4-6jhm")
 
 
 def test_a_failed_audit_without_vulnerabilities_points_to_the_log(tmp_path):
