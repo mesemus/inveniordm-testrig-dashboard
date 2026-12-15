@@ -50,6 +50,8 @@ const SORT_FIELDS: Record<string, TestSortField> = {
 }
 // What the API does without ?sort=: the most severe audit findings first, then failing tests.
 const DEFAULT_SORT: GridSortModel = [{ field: 'severity', sort: 'asc' }]
+// testrig's synthetic package holding the dependency audit (pip-audit, pnpm audit).
+const AUDIT_PACKAGE = 'audit'
 
 const COLUMNS: GridColDef<TestListItem>[] = [
   {
@@ -251,6 +253,11 @@ function RunTestsContent({ uid }: { uid: string }) {
 
   const run = runQuery.data
   const packageNames = (run?.packages ?? []).map((item) => item.package)
+  // Severity only exists on audit findings: no column for a run without an audit, or when the
+  // list is filtered to another package.
+  const showSeverity = packageFilter
+    ? packageFilter === AUDIT_PACKAGE
+    : packageNames.includes(AUDIT_PACKAGE)
 
   const toggleStatus = (status: TestStatusName, checked: boolean) => {
     const next = checked
@@ -330,6 +337,7 @@ function RunTestsContent({ uid }: { uid: string }) {
           onPaginationModelChange={changePage}
           sortingMode="server"
           sortModel={sortModel}
+          columnVisibilityModel={{ severity: showSeverity }}
           onSortModelChange={onSortModelChange}
           pageSizeOptions={[...PAGE_SIZES]}
           disableRowSelectionOnClick

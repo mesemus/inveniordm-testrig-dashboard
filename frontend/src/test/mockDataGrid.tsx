@@ -20,6 +20,7 @@ interface MockDataGridProps {
     event: KeyboardEvent<HTMLDivElement>,
   ) => void
   sx?: unknown
+  columnVisibilityModel?: Record<string, boolean>
 }
 
 /**
@@ -28,7 +29,9 @@ interface MockDataGridProps {
  */
 export function MockDataGrid(props: MockDataGridProps) {
   const rows = props.rows ?? []
-  const columns = props.columns ?? []
+  const columns = (props.columns ?? []).filter(
+    (column) => props.columnVisibilityModel?.[column.field] !== false,
+  )
   const page = props.paginationModel?.page ?? 0
   const pageSize = props.paginationModel?.pageSize ?? 50
 

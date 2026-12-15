@@ -69,6 +69,15 @@ const RUN: RunDetail = {
   ],
 }
 
+const WITH_AUDIT: RunDetail = {
+  ...RUN,
+  packages: [...RUN.packages, { ...RUN.packages[0], package: 'audit' }],
+}
+
+function severityColumnShown() {
+  return screen.getByTestId('grid-row-0').querySelector('[data-field="severity"]') !== null
+}
+
 const ITEM: TestListItem = {
   test_case_id: 7,
   package: 'pkg',
@@ -247,6 +256,7 @@ describe('RunTestsPage', () => {
       queryResult({ items: [{ ...finding, severity: 'high' }], total: 1, page: 0, page_size: 50 }),
     )
     vi.mocked(useRunTest).mockReturnValue(queryResult({ ...DETAIL, ...finding, severity: 'high' }))
+    vi.mocked(useRun).mockReturnValue(queryResult(WITH_AUDIT))
     const user = userEvent.setup()
     renderRoute(<RunTestsPage />, { route: ROUTE, path: '/runs/:uid/tests' })
 
@@ -255,6 +265,27 @@ describe('RunTestsPage', () => {
     await user.click(screen.getByTestId('grid-row-0'))
 
     expect(await screen.findAllByText('High')).toHaveLength(2)
+  })
+
+  it('shows the severity column only where audit findings can be', () => {
+    // A run without an audit: never.
+    const { unmount } = renderRoute(<RunTestsPage />, { route: ROUTE, path: '/runs/:uid/tests' })
+    expect(severityColumnShown()).toBe(false)
+    unmount()
+
+    vi.mocked(useRun).mockReturnValue(queryResult(WITH_AUDIT))
+    for (const [query, shown] of [
+      ['', true],
+      ['?package=audit', true],
+      ['?package=pkg', false],
+    ] as const) {
+      const view = renderRoute(<RunTestsPage />, {
+        route: `${ROUTE}${query}`,
+        path: '/runs/:uid/tests',
+      })
+      expect(severityColumnShown(), query || 'all packages').toBe(shown)
+      view.unmount()
+    }
   })
 
   it('opens the drawer with the message and links when a row is clicked', async () => {
