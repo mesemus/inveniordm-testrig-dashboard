@@ -17,12 +17,12 @@ import {
   Typography,
 } from '@mui/material'
 import { DataGrid } from '@mui/x-data-grid'
-import type { GridColDef, GridPaginationModel } from '@mui/x-data-grid'
+import type { GridColDef, GridPaginationModel, GridSortModel } from '@mui/x-data-grid'
 import { useEffect, useState } from 'react'
 import { Link as RouterLink, useParams } from 'react-router'
 
 import { errorText, isNotFound, isUuid } from '../../api/client'
-import type { PackageOut, TestListItem, TestStatusName } from '../../api/hooks'
+import type { PackageOut, TestListItem, TestSortField, TestStatusName } from '../../api/hooks'
 import { useRun, useRunTest, useRunTests } from '../../api/hooks'
 import { clip, formatDurationSeconds, safeApiUrl } from '../../components/format'
 import { CLICKABLE_ROWS_SX, rowActivation } from '../../components/grid'
@@ -31,12 +31,25 @@ import { PageHeader } from '../../components/PageHeader'
 import { Severity } from '../../components/Severity'
 import { Status, statusLabel } from '../../components/Status'
 import { PAGE_SIZES, readPagination, useQueryParams } from '../../hooks/useQueryParams'
+import { useServerSort } from '../../hooks/useServerSort'
 import { NotFoundPage } from '../NotFoundPage/NotFoundPage'
 
 const STATUS_OPTIONS: TestStatusName[] = ['failed', 'error', 'passed', 'skipped']
 const STATUS_SET = new Set<string>(STATUS_OPTIONS)
 const SEARCH_DELAY_MS = 300
 const MAX_QUERY = 200
+
+// Grid column -> the API's sort key. Sorting runs on the server, over the whole run, not the page.
+const SORT_FIELDS: Record<string, TestSortField> = {
+  status: 'status',
+  severity: 'severity',
+  package: 'package',
+  classname: 'classname',
+  name: 'name',
+  duration_s: 'duration',
+}
+// What the API does without ?sort=: the most severe audit findings first, then failing tests.
+const DEFAULT_SORT: GridSortModel = [{ field: 'severity', sort: 'asc' }]
 
 const COLUMNS: GridColDef<TestListItem>[] = [
   {
@@ -50,6 +63,13 @@ const COLUMNS: GridColDef<TestListItem>[] = [
       </Stack>
     ),
   },
+  {
+    field: 'severity',
+    headerName: 'Severity',
+    width: 120,
+    description: 'Audit findings: critical, high, moderate, low',
+    renderCell: (params) => <Severity severity={params.row.severity} />,
+  },
   { field: 'package', headerName: 'Package', width: 190 },
   { field: 'classname', headerName: 'Module', width: 200 },
   {
@@ -58,14 +78,9 @@ const COLUMNS: GridColDef<TestListItem>[] = [
     flex: 1,
     minWidth: 260,
     renderCell: (params) => (
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', height: '100%' }}>
-        <Tooltip title={clip(params.row.name)}>
-          <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {params.row.name}
-          </Box>
-        </Tooltip>
-        <Severity severity={params.row.severity} />
-      </Stack>
+      <Tooltip title={clip(params.row.name)}>
+        <span>{params.row.name}</span>
+      </Tooltip>
     ),
   },
   {
@@ -180,6 +195,7 @@ function RunTestsContent({ uid }: { uid: string }) {
   const urlQ = get('q') ?? ''
   const packageFilter = get('package') ?? ''
   const selectedStatuses = parseStatuses(getAll('status'))
+  const { sort, order, sortModel, onSortModelChange } = useServerSort(SORT_FIELDS, DEFAULT_SORT)
   const [draftSearch, setDraftSearch] = useState<string | null>(null)
   const [previousUrlQ, setPreviousUrlQ] = useState(urlQ)
   // The open test detail lives in the URL (?test=<test case id>), so it can be bookmarked and shared.
@@ -205,6 +221,8 @@ function RunTestsContent({ uid }: { uid: string }) {
     package: packageFilter || undefined,
     status: selectedStatuses.length > 0 ? selectedStatuses : undefined,
     q: urlQ || undefined,
+    sort,
+    order,
   })
 
   // Debounce typing into the URL.
@@ -310,6 +328,9 @@ function RunTestsContent({ uid }: { uid: string }) {
           rowCount={testsQuery.data.total}
           paginationModel={{ page, pageSize }}
           onPaginationModelChange={changePage}
+          sortingMode="server"
+          sortModel={sortModel}
+          onSortModelChange={onSortModelChange}
           pageSizeOptions={[...PAGE_SIZES]}
           disableRowSelectionOnClick
           sx={CLICKABLE_ROWS_SX}

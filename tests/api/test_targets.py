@@ -166,3 +166,44 @@ def test_a_target_is_addressed_by_its_code(client, make_target, make_run):
     # Neither the name nor the branch identifies a target.
     assert client.get("/api/targets/InvenioRDM%20v14.0/runs").status_code == 404
     assert client.get("/api/targets/v14.0/runs").status_code == 404
+
+
+def test_target_runs_sort_on_the_server(client, make_target, make_run, session_factory):
+    make_target("master")
+    old_ok = make_run("master", BASE, status=RunStatus.COMPLETED, started_at=BASE)
+    infra = make_run("master", BASE + timedelta(hours=1), status=RunStatus.INFRA_ERROR)
+    bad = make_run("master", BASE + timedelta(hours=2), status=RunStatus.COMPLETED, started_at=BASE)
+    running = make_run("master", BASE + timedelta(hours=3), status=RunStatus.RUNNING, gh_run_id=1)
+    with session_factory() as session, session.begin():
+        for run, failed, minutes, error in (
+            (old_ok, 0, 10, None),
+            (bad, 5, 30, None),
+            (infra, None, None, "workflow was cancelled"),
+        ):
+            session.execute(
+                update(Run)
+                .where(Run.id == run.id)
+                .values(
+                    tests_failed=failed,
+                    error=error,
+                    finished_at=BASE + timedelta(minutes=minutes) if minutes else None,
+                )
+            )
+
+    def uids(**params):
+        body = client.get("/api/targets/master/runs", params=params).json()
+        return [item["uid"] for item in body["items"]]
+
+    def ids(*runs):
+        return [str(run.uid) for run in runs]
+
+    assert uids() == ids(running, bad, infra, old_ok)  # default: newest first
+    assert uids(sort="created", order="asc") == ids(old_ok, infra, bad, running)
+    # Problems, then active, then completed with the most failing first.
+    assert uids(sort="status") == ids(infra, running, bad, old_ok)
+    # Missing values (no duration, no failure count, no error) stay last both ways.
+    assert uids(sort="duration", order="desc") == ids(bad, old_ok, running, infra)
+    assert uids(sort="duration") == ids(old_ok, bad, running, infra)
+    assert uids(sort="failing", order="desc") == ids(bad, old_ok, running, infra)
+    assert uids(sort="error")[0] == str(infra.uid)
+    assert client.get("/api/targets/master/runs", params={"sort": "bogus"}).status_code == 422

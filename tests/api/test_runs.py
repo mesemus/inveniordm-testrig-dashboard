@@ -2,7 +2,7 @@ import json
 import shutil
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import update
+from sqlalchemy import text, update
 
 from invenio_testrig_dashboard.ingest import store_run
 from invenio_testrig_dashboard.models import Run
@@ -90,9 +90,8 @@ def test_page_and_filter_bounds(client, make_run):
     )
 
 
-def test_audit_findings_carry_their_severity(
-    client, make_run, session_factory, s3, settings, tmp_path
-):
+def _ingest_with_audit(make_run, session_factory, s3, settings, tmp_path, vulnerabilities):
+    """The `ok` fixture (ordinary tests) plus an audit with these vulnerabilities."""
     report = tmp_path / "report"
     shutil.copytree(FIXTURES / "ok", report)
     data = json.loads((report / "data.json").read_text())
@@ -104,24 +103,102 @@ def test_audit_findings_carry_their_severity(
         "original": {"status": "skipped", **side},
         "patched": {"status": "failed", **side},
     }
-    data["audit_vulnerabilities"] = [
-        {"package": "jinja2", "version": "3.1.4", "id": "GHSA-a", "severity": "high"},
-        {"package": "lodash", "ecosystem": "javascript", "id": "GHSA-b"},
-    ]
+    data["audit_vulnerabilities"] = vulnerabilities
     (report / "data.json").write_text(json.dumps(data))
     run = make_run()
     store_run(session_factory, s3, settings, run, report, alert=False)
+    return run
+
+
+def test_audit_findings_carry_their_severity(
+    client, make_run, session_factory, s3, settings, tmp_path
+):
+    run = _ingest_with_audit(
+        make_run,
+        session_factory,
+        s3,
+        settings,
+        tmp_path,
+        [
+            {"package": "jinja2", "version": "3.1.4", "id": "GHSA-a", "severity": "high"},
+            {"package": "lodash", "ecosystem": "javascript", "id": "GHSA-b", "version": "1"},
+            # Same advisory on a second installed version: still one result, ingest succeeds.
+            {"package": "lodash", "ecosystem": "javascript", "id": "GHSA-b", "version": "2"},
+        ],
+    )
 
     items = client.get(f"/api/runs/{run.uid}/tests", params={"package": "audit"}).json()["items"]
 
     assert [(item["classname"], item["severity"]) for item in items] == [
-        ("javascript/lodash", None),
         ("python/jinja2", "high"),
+        ("javascript/lodash", None),
     ]
     jinja = next(item for item in items if item["name"] == "GHSA-a")
     detail = client.get(f"/api/runs/{run.uid}/tests/{jinja['test_case_id']}").json()
     assert detail["severity"] == "high"
     assert "severity: high" in detail["message"]
+
+
+def test_run_tests_put_the_most_severe_findings_first(
+    client, make_run, session_factory, s3, settings, tmp_path
+):
+    run = _ingest_with_audit(
+        make_run,
+        session_factory,
+        s3,
+        settings,
+        tmp_path,
+        [
+            {"package": "a", "id": "GHSA-low", "severity": "low"},
+            {"package": "b", "id": "GHSA-unknown"},
+            {"package": "c", "id": "GHSA-critical", "severity": "critical"},
+            {"package": "d", "id": "GHSA-odd", "severity": "info"},
+            {"package": "e", "id": "GHSA-moderate", "severity": "moderate"},
+            {"package": "f", "id": "GHSA-high", "severity": "high"},
+        ],
+    )
+
+    def names(**params):
+        body = client.get(f"/api/runs/{run.uid}/tests", params=params | {"page_size": 100})
+        return [item["name"] for item in body.json()["items"]]
+
+    # Default: severity, then (no severity) failing first, as before.
+    default = names()
+    assert default[:5] == ["GHSA-critical", "GHSA-high", "GHSA-moderate", "GHSA-low", "GHSA-odd"]
+    assert default[5] == "GHSA-unknown"  # failed, unknown severity: before the passing tests
+    assert names(sort="severity") == default
+    assert names(sort="severity", order="desc")[-5:] == default[:5][::-1]
+    # Another column first, severity breaks its ties: all audit findings are "failed".
+    by_status = names(sort="status")
+    assert by_status[:5] == default[:5]
+
+
+def test_run_tests_sort_by_duration_keeps_missing_durations_last(client, make_run, session_factory):
+    run = make_run(
+        "master",
+        BASE,
+        status=RunStatus.COMPLETED,
+        results={"pkg::a": P, "pkg::b": P, "pkg::c": P},
+    )
+    with session_factory() as session, session.begin():
+        session.execute(
+            text(
+                "UPDATE test_result SET duration_s = CASE "
+                "(SELECT name FROM test_case WHERE id = test_case_id) "
+                "WHEN 'a' THEN 2 WHEN 'b' THEN NULL ELSE 1 END WHERE run_id = :run"
+            ),
+            {"run": run.id},
+        )
+
+    def names(order):
+        params = {"sort": "duration", "order": order}
+        return [
+            i["name"]
+            for i in client.get(f"/api/runs/{run.uid}/tests", params=params).json()["items"]
+        ]
+
+    assert names("asc") == ["c", "a", "b"]
+    assert names("desc") == ["a", "c", "b"]
 
 
 def test_run_tests_group_by_classname_within_a_status(client, make_run):

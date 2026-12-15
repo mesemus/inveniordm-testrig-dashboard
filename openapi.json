@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Invenio Testrig Dashboard API",
-    "version": "0.9.1"
+    "version": "0.9.2"
   },
   "paths": {
     "/api/health": {
@@ -111,6 +111,44 @@
                 }
               ],
               "title": "Status"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "created",
+                "status",
+                "trigger",
+                "duration",
+                "failing",
+                "error"
+              ],
+              "type": "string",
+              "default": "created",
+              "title": "Sort"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Order"
             }
           }
         ],
@@ -452,6 +490,7 @@
             "required": false,
             "schema": {
               "enum": [
+                "severity",
                 "status",
                 "package",
                 "classname",
@@ -459,7 +498,7 @@
                 "duration"
               ],
               "type": "string",
-              "default": "status",
+              "default": "severity",
               "title": "Sort"
             }
           },
@@ -784,6 +823,36 @@
               "minimum": 1,
               "default": 50,
               "title": "Page Size"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "package",
+                "name",
+                "base_status",
+                "head_status"
+              ],
+              "type": "string",
+              "default": "package",
+              "title": "Sort"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string",
+              "default": "asc",
+              "title": "Order"
             }
           }
         ],

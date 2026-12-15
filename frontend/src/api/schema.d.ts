@@ -837,6 +837,8 @@ export interface operations {
                 page?: number;
                 page_size?: number;
                 status?: components["schemas"]["RunStatus"][] | null;
+                sort?: "created" | "status" | "trigger" | "duration" | "failing" | "error";
+                order?: ("asc" | "desc") | null;
             };
             header?: never;
             path: {
@@ -1011,7 +1013,7 @@ export interface operations {
                 package?: string | null;
                 status?: components["schemas"]["TestStatusName"][] | null;
                 q?: string | null;
-                sort?: "status" | "package" | "classname" | "name" | "duration";
+                sort?: "severity" | "status" | "package" | "classname" | "name" | "duration";
                 order?: "asc" | "desc";
             };
             header?: never;
@@ -1179,6 +1181,8 @@ export interface operations {
                 kind: "flipped" | "new" | "gone";
                 page?: number;
                 page_size?: number;
+                sort?: "package" | "name" | "base_status" | "head_status";
+                order?: "asc" | "desc";
             };
             header?: never;
             path?: never;

@@ -8,6 +8,7 @@ BASE = datetime(2026, 11, 13, 1, 0, tzinfo=UTC)
 P = int(TS.PASSED)
 F = int(TS.FAILED)
 S = int(TS.SKIPPED)
+E = int(TS.ERROR)
 
 
 def _pair(make_run, add_packages):
@@ -118,3 +119,33 @@ def test_compare_rejects_different_targets_and_unfinished_runs(client, make_run,
         ).status_code
         == 422
     )
+
+
+def test_compare_tests_sort_on_the_server(client, make_run, add_packages):
+    base = make_run(
+        "master",
+        BASE,
+        status=RunStatus.COMPLETED,
+        results={"b::x": P, "a::y": F, "c::z": E},
+    )
+    head = make_run(
+        "master",
+        BASE + timedelta(hours=1),
+        status=RunStatus.COMPLETED,
+        results={"b::x": F, "a::y": P, "c::z": P},
+    )
+    add_packages(base, {name: (PackageStatus.PASSED, True) for name in "abc"})
+    add_packages(head, {name: (PackageStatus.PASSED, True) for name in "abc"})
+    params = {"base": str(base.uid), "head": str(head.uid), "kind": "flipped"}
+
+    def names(**extra):
+        body = client.get("/api/compare/tests", params=params | extra).json()
+        return [item["name"] for item in body["items"]]
+
+    assert names() == ["y", "x", "z"]  # default: by package
+    assert names(sort="package", order="desc") == ["z", "x", "y"]
+    assert names(sort="name") == ["x", "y", "z"]
+    # Failed, error, passed (skipped last); ties by package.
+    assert names(sort="base_status") == ["y", "z", "x"]
+    assert names(sort="head_status") == ["x", "y", "z"]
+    assert names(sort="head_status", order="desc") == ["y", "z", "x"]

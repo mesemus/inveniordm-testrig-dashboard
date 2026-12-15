@@ -402,6 +402,26 @@ def test_audit_vulnerabilities_become_failing_cases(tmp_path):
     assert (lodash.classname, lodash.name) == ("javascript/lodash", "GHSA-35jh-r3h4-6jhm")
 
 
+def test_an_advisory_on_several_installed_versions_is_one_case(tmp_path):
+    """testrig reports it per version; one case per run keeps the test result key unique."""
+    lodash = {"package": "lodash", "ecosystem": "javascript", "id": "GHSA-1", "severity": "high"}
+    _with_audit(
+        tmp_path,
+        "failed",
+        [
+            {**lodash, "version": "4.17.15", "fix_versions": [">=4.17.21"]},
+            {**lodash, "version": "4.17.20", "fix_versions": [">=4.17.21"]},
+            {**lodash, "version": "4.17.20", "fix_versions": [">=4.17.21"]},
+        ],
+    )
+
+    audit = find_package(parse_run_dir(tmp_path), "audit")
+
+    [case] = audit.cases
+    assert (case.classname, case.name, case.severity) == ("javascript/lodash", "GHSA-1", "high")
+    assert case.message == ("lodash==4.17.15, 4.17.20: GHSA-1, severity: high, fixed in: >=4.17.21")
+
+
 def test_a_failed_audit_without_vulnerabilities_points_to_the_log(tmp_path):
     """pip-audit crashed, or it audited another environment: no vulnerability list."""
     _with_audit(tmp_path, "failed", [])

@@ -8,11 +8,10 @@ import uuid
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query
-from sqlalchemy import and_, case, or_, select
+from sqlalchemy import and_, or_, select
 
 from ..history import completed_runs, flaky_case_ids, last_completed_run_ids
 from ..models import PackageResult, Run, Target, TestCase, TestResult
-from ..status import TestStatus
 from .artifacts import expected_artifacts
 from .deps import SessionDep, run_or_404
 from .pagination import FilterText, Page, PageNumber, PageSize, ResultId, paginate
@@ -23,25 +22,21 @@ from .schemas import (
     TestResultDetail,
     TestStatusName,
 )
+from .sorting import SEVERITY_RANK, Order, apply_sort, test_status_rank
 
 router = APIRouter(prefix="/api", tags=["runs"])
 
-STATUS_RANK = case(
-    (TestResult.status == int(TestStatus.FAILED), 0),
-    (TestResult.status == int(TestStatus.ERROR), 1),
-    (TestResult.status == int(TestStatus.PASSED), 2),
-    else_=3,  # skipped last
-)
+STATUS_RANK = test_status_rank(TestResult.status)
 
 SORT_COLUMNS = {
+    "severity": SEVERITY_RANK,
     "status": STATUS_RANK,
     "package": TestCase.package,
     "classname": TestCase.classname,
     "name": TestCase.name,
     "duration": TestResult.duration_s,
 }
-SortField = Literal["status", "package", "classname", "name", "duration"]
-Order = Literal["asc", "desc"]
+SortField = Literal["severity", "status", "package", "classname", "name", "duration"]
 
 
 def _public_github_url(url: str | None) -> str | None:
@@ -129,7 +124,7 @@ def run_tests(
     package: FilterText = None,
     status: Annotated[list[TestStatusName] | None, Query()] = None,
     q: FilterText = None,
-    sort: SortField = "status",
+    sort: SortField = "severity",
     order: Order = "asc",
 ) -> Page[TestListItem]:
     run = run_or_404(session, uid)
@@ -157,11 +152,17 @@ def run_tests(
         stmt = stmt.where(TestCase.name.icontains(q, autoescape=True))
 
     column = SORT_COLUMNS[sort]
-    tie_breakers = (TestCase.package, TestCase.classname, TestCase.name, TestCase.id)
-    stmt = stmt.order_by(
-        column.asc() if order == "asc" else column.desc(),
-        *(breaker for breaker in tie_breakers if breaker is not column),
+    # Whatever the chosen column, ties fall back to severity, then failing first, then by name.
+    # Nulls (tests without a duration) stay last in both directions.
+    tie_breakers = (
+        SEVERITY_RANK,
+        STATUS_RANK,
+        TestCase.package,
+        TestCase.classname,
+        TestCase.name,
+        TestCase.id,
     )
+    stmt = apply_sort(stmt, column, order, tie_breakers)
 
     rows, total = paginate(session, stmt, page, page_size)
     case_ids = [row.test_case_id for row in rows]

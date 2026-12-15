@@ -292,29 +292,39 @@ def _read_junit_data(directory: Path, prefix: str, has_junit: bool, where: str) 
 
 
 def _audit_cases(vulnerabilities: list[AuditVulnerability]) -> tuple[ParsedCase, ...]:
-    """One failing case per vulnerability, so the tests list, test history and alerts show them.
+    """One failing case per vulnerable package and advisory, for the tests list, history, alerts.
 
     classname = ``ecosystem/package`` (not its version): an upgrade that keeps the vulnerability
     stays the same test case, and sorting by classname groups the findings by ecosystem.
     Migration 0008 renamed the older Python-only cases to this form.
+
+    testrig lists an advisory once per installed version (npm often has several versions of
+    one package); they are one case here, the message naming every affected version.
     """
-    cases = []
+    grouped: dict[tuple[str, str, str], list[AuditVulnerability]] = {}
     for vuln in vulnerabilities:
-        version = f"=={vuln.version}" if vuln.version else ""
-        fixed = ", ".join(vuln.fix_versions) or "no fix available"
-        aliases = f" ({', '.join(vuln.aliases)})" if vuln.aliases else ""
-        severity = f", severity: {vuln.severity}" if vuln.severity else ""
-        message = f"{vuln.package}{version}: {vuln.id}{aliases}{severity}, fixed in: {fixed}"
-        if vuln.description:
-            message += f"\n\n{vuln.description}"
+        grouped.setdefault((vuln.ecosystem, vuln.package, vuln.id), []).append(vuln)
+
+    cases = []
+    for (ecosystem, package, vuln_id), same in grouped.items():
+        first = same[0]
+        versions = list(dict.fromkeys(vuln.version for vuln in same if vuln.version))
+        version = f"=={', '.join(versions)}" if versions else ""
+        fixed = ", ".join(first.fix_versions) or "no fix available"
+        aliases = f" ({', '.join(first.aliases)})" if first.aliases else ""
+        severity = next((vuln.severity for vuln in same if vuln.severity), None)
+        severity_text = f", severity: {severity}" if severity else ""
+        message = f"{package}{version}: {vuln_id}{aliases}{severity_text}, fixed in: {fixed}"
+        if first.description:
+            message += f"\n\n{first.description}"
         cases.append(
             ParsedCase(
-                classname=f"{vuln.ecosystem}/{vuln.package}",
-                name=vuln.id,
+                classname=f"{ecosystem}/{package}",
+                name=vuln_id,
                 status=TestStatus.FAILED,
                 duration_s=None,
                 message=message[:MAX_MESSAGE_LENGTH],
-                severity=vuln.severity,
+                severity=severity,
             )
         )
     return tuple(cases)

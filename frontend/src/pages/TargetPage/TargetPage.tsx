@@ -1,11 +1,11 @@
 import { Box, Stack, Tab, Tabs, Typography } from '@mui/material'
 import { DataGrid } from '@mui/x-data-grid'
-import type { GridColDef, GridPaginationModel } from '@mui/x-data-grid'
+import type { GridColDef, GridPaginationModel, GridSortModel } from '@mui/x-data-grid'
 import { Suspense, lazy } from 'react'
 import { useNavigate, useParams } from 'react-router'
 
 import { isNotFound } from '../../api/client'
-import type { RunListItem } from '../../api/hooks'
+import type { RunListItem, RunSortField } from '../../api/hooks'
 import {
   REFRESH_MS,
   isActive,
@@ -24,6 +24,7 @@ import { RerunButton } from '../../components/RerunButton'
 import { progressSummary } from '../../components/progress'
 import { Status } from '../../components/Status'
 import { PAGE_SIZES, readPagination, useQueryParams } from '../../hooks/useQueryParams'
+import { useServerSort } from '../../hooks/useServerSort'
 import { NotFoundPage } from '../NotFoundPage/NotFoundPage'
 
 const MatrixTab = lazy(() =>
@@ -34,11 +35,23 @@ const TrendTab = lazy(() => import('./TrendTab').then((module) => ({ default: mo
 const TABS = ['runs', 'matrix', 'trend'] as const
 type TabValue = (typeof TABS)[number]
 
+// Sorted on the server, over all the target's runs.
+const SORT_FIELDS: Record<string, RunSortField> = {
+  status: 'status',
+  created_at: 'created',
+  trigger: 'trigger',
+  duration: 'duration',
+  tests: 'failing',
+  error: 'error',
+}
+const DEFAULT_SORT: GridSortModel = [{ field: 'created_at', sort: 'desc' }]
+
 const columns: GridColDef<RunListItem>[] = [
   {
     field: 'status',
     headerName: 'Status',
     width: 170,
+    description: 'Problems first, then active runs, then completed (most failing first)',
     renderCell: (params) => {
       const summary = progressSummary(params.row)
       return (
@@ -57,6 +70,8 @@ const columns: GridColDef<RunListItem>[] = [
     field: 'created_at',
     headerName: 'Created',
     width: 140,
+    // The default (newest first) is shown here; desc <-> asc, so oldest first is reachable.
+    sortingOrder: ['desc', 'asc'],
     renderCell: (params) => <RelativeTime date={params.row.created_at} />,
   },
   {
@@ -78,6 +93,7 @@ const columns: GridColDef<RunListItem>[] = [
     field: 'tests',
     headerName: 'Tests (failing / total)',
     width: 180,
+    description: 'Sorts by the number of failing tests',
     renderCell: (params) => testCounts(params.row.tests_failed, params.row.tests_total),
   },
   {
@@ -100,11 +116,15 @@ function RunsTab({
   page,
   pageSize,
   onPageChange,
+  sortModel,
+  onSortModelChange,
 }: {
   runs: RunsQuery
   page: number
   pageSize: number
   onPageChange: (model: GridPaginationModel) => void
+  sortModel: GridSortModel
+  onSortModelChange: (model: GridSortModel) => void
 }) {
   const navigate = useNavigate()
   const { data, isLoading, isFetching, error } = runs
@@ -130,6 +150,9 @@ function RunsTab({
         rowCount={data?.total ?? 0}
         paginationModel={{ page, pageSize }}
         onPaginationModelChange={onPageChange}
+        sortingMode="server"
+        sortModel={sortModel}
+        onSortModelChange={onSortModelChange}
         pageSizeOptions={[...PAGE_SIZES]}
         disableRowSelectionOnClick
         sx={CLICKABLE_ROWS_SX}
@@ -145,6 +168,7 @@ export function TargetPage() {
   const tabParam = get('tab')
   const tab: TabValue = TABS.includes(tabParam as TabValue) ? (tabParam as TabValue) : 'runs'
   const { page, pageSize } = readPagination(get)
+  const { sort, order, sortModel, onSortModelChange } = useServerSort(SORT_FIELDS, DEFAULT_SORT)
 
   // Both queries must refresh: polling with a stale latest_run.status would never stop.
   const targets = useTargets({
@@ -158,7 +182,7 @@ export function TargetPage() {
   // final status, and the table freezes showing `running`.
   const runs = useRuns(
     code,
-    { page, pageSize },
+    { page, pageSize, sort, order },
     {
       enabled: code !== '' && tab === 'runs',
       refetchInterval: (query) =>
@@ -202,7 +226,14 @@ export function TargetPage() {
       </Tabs>
 
       {tab === 'runs' && (
-        <RunsTab runs={runs} page={page} pageSize={pageSize} onPageChange={changePage} />
+        <RunsTab
+          runs={runs}
+          page={page}
+          pageSize={pageSize}
+          onPageChange={changePage}
+          sortModel={sortModel}
+          onSortModelChange={onSortModelChange}
+        />
       )}
       {tab === 'matrix' && (
         <Suspense fallback={<PageLoading />}>

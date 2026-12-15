@@ -12,6 +12,7 @@ from ..status import FAILING, PackageStatus, RunStatus, TestStatus
 from .deps import SessionDep, run_or_404
 from .pagination import Page, PageNumber, PageSize, count_rows, paginate
 from .schemas import CompareCounts, CompareOut, ComparePackage, CompareTestItem, TestStatusName
+from .sorting import Order, apply_sort, test_status_rank
 
 router = APIRouter(prefix="/api", tags=["compare"])
 
@@ -166,6 +167,18 @@ def compare(base: uuid.UUID, head: uuid.UUID, session: SessionDep) -> CompareOut
     return CompareOut(base=base, head=head, packages=packages, counts=counts)
 
 
+CompareSortField = Literal["package", "name", "base_status", "head_status"]
+
+
+def _compare_sort_keys(stmt: Any, sort: CompareSortField) -> list[Any]:
+    if sort == "package":
+        return [TestCase.package]
+    if sort == "name":
+        return [TestCase.classname, TestCase.name]
+    # The status columns come from aliased results; sort by their rank via the selected label.
+    return [test_status_rank(stmt.selected_columns[sort])]
+
+
 @router.get("/compare/tests", response_model=Page[CompareTestItem])
 def compare_tests(
     base: uuid.UUID,
@@ -174,11 +187,17 @@ def compare_tests(
     session: SessionDep,
     page: PageNumber = 0,
     page_size: PageSize = 50,
+    sort: CompareSortField = "package",
+    order: Order = "asc",
 ) -> Page[CompareTestItem]:
     base_run, head_run = _comparable_runs(session, base, head)
     junit_both = _junit_in_both(session, base_run.id, head_run.id) if kind == "gone" else set()
-    stmt = _changed_tests_stmt(base_run.id, head_run.id, kind, junit_both).order_by(
-        TestCase.package, TestCase.classname, TestCase.name, TestCase.id
+    stmt = _changed_tests_stmt(base_run.id, head_run.id, kind, junit_both)
+    stmt = apply_sort(
+        stmt,
+        _compare_sort_keys(stmt, sort),
+        order,
+        (TestCase.package, TestCase.classname, TestCase.name, TestCase.id),
     )
 
     rows, total = paginate(session, stmt, page, page_size)

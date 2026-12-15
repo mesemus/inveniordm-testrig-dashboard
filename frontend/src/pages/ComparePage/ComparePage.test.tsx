@@ -147,9 +147,38 @@ describe('ComparePage', () => {
 
     await user.click(screen.getByRole('tab', { name: 'New tests (1)' }))
 
-    expect(vi.mocked(useCompareTests)).toHaveBeenLastCalledWith(BASE, HEAD, 'new', 0, 50)
+    expect(vi.mocked(useCompareTests)).toHaveBeenLastCalledWith(
+      BASE,
+      HEAD,
+      'new',
+      0,
+      50,
+      undefined,
+      undefined,
+    )
     // A test tab shows the test list, not the package table.
     expect(screen.queryByRole('table', { name: 'Changed packages' })).not.toBeInTheDocument()
+  })
+
+  it('sorts the test list on the server, by package by default', async () => {
+    const user = userEvent.setup()
+    renderCompare(`/compare?base=${BASE}&head=${HEAD}&tab=flipped&page=3`)
+
+    expect(JSON.parse(screen.getByTestId('data-grid').getAttribute('data-sort') ?? '')).toEqual([
+      { field: 'package', sort: 'asc' },
+    ])
+
+    await user.click(screen.getByRole('button', { name: 'sort head_status desc' }))
+
+    expect(vi.mocked(useCompareTests)).toHaveBeenLastCalledWith(
+      BASE,
+      HEAD,
+      'flipped',
+      0,
+      50,
+      'head_status',
+      'desc',
+    )
   })
 
   it('has one row of tabs: the three test lists, then the two package views', async () => {

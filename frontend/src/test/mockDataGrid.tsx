@@ -12,6 +12,8 @@ interface MockDataGridProps {
   loading?: boolean
   paginationModel?: { page: number; pageSize: number }
   onPaginationModelChange?: (model: { page: number; pageSize: number }) => void
+  sortModel?: Array<{ field: string; sort: 'asc' | 'desc' | null | undefined }>
+  onSortModelChange?: (model: Array<{ field: string; sort: 'asc' | 'desc' }>) => void
   onRowClick?: (params: { row: Record<string, unknown> }) => void
   onCellKeyDown?: (
     params: { row: Record<string, unknown> },
@@ -35,6 +37,7 @@ export function MockDataGrid(props: MockDataGridProps) {
       data-testid="data-grid"
       data-sx={JSON.stringify(props.sx ?? null)}
       data-loading={String(props.loading ?? false)}
+      data-sort={JSON.stringify(props.sortModel ?? null)}
     >
       <div data-testid="row-count">{props.rowCount ?? rows.length}</div>
       {rows.map((row, index) => (
@@ -58,6 +61,21 @@ export function MockDataGrid(props: MockDataGridProps) {
       >
         next page
       </button>
+      {props.onSortModelChange &&
+        columns.map((column) => (
+          <button
+            key={column.field}
+            type="button"
+            onClick={() => props.onSortModelChange?.([{ field: column.field, sort: 'desc' }])}
+          >
+            {`sort ${column.field} desc`}
+          </button>
+        ))}
+      {props.onSortModelChange && (
+        <button type="button" onClick={() => props.onSortModelChange?.([])}>
+          clear sort
+        </button>
+      )}
     </div>
   )
 }

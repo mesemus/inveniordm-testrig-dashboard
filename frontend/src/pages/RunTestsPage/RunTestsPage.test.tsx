@@ -120,6 +120,58 @@ describe('RunTestsPage', () => {
     })
   })
 
+  it('shows the default order (most severe first) on the Severity column', () => {
+    renderRoute(<RunTestsPage />, { route: ROUTE, path: '/runs/:uid/tests' })
+
+    expect(vi.mocked(useRunTests)).toHaveBeenLastCalledWith(
+      UID,
+      expect.objectContaining({ sort: undefined, order: undefined }),
+    )
+    expect(JSON.parse(screen.getByTestId('data-grid').getAttribute('data-sort') ?? '')).toEqual([
+      { field: 'severity', sort: 'asc' },
+    ])
+  })
+
+  it('sorts on the server by the clicked column, back to the first page', async () => {
+    const user = userEvent.setup()
+    renderRoute(<RunTestsPage />, { route: `${ROUTE}?page=2`, path: '/runs/:uid/tests' })
+
+    await user.click(screen.getByRole('button', { name: 'sort duration_s desc' }))
+
+    expect(vi.mocked(useRunTests)).toHaveBeenLastCalledWith(
+      UID,
+      expect.objectContaining({ page: 0, sort: 'duration', order: 'desc' }),
+    )
+    expect(JSON.parse(screen.getByTestId('data-grid').getAttribute('data-sort') ?? '')).toEqual([
+      { field: 'duration_s', sort: 'desc' },
+    ])
+
+    await user.click(screen.getByRole('button', { name: 'clear sort' }))
+
+    expect(vi.mocked(useRunTests)).toHaveBeenLastCalledWith(
+      UID,
+      expect.objectContaining({ sort: undefined, order: undefined }),
+    )
+  })
+
+  it('reads the sort from a shared link and ignores an unknown one', () => {
+    const { unmount } = renderRoute(<RunTestsPage />, {
+      route: `${ROUTE}?sort=classname&order=asc`,
+      path: '/runs/:uid/tests',
+    })
+    expect(vi.mocked(useRunTests)).toHaveBeenLastCalledWith(
+      UID,
+      expect.objectContaining({ sort: 'classname', order: 'asc' }),
+    )
+    unmount()
+
+    renderRoute(<RunTestsPage />, { route: `${ROUTE}?sort=bogus`, path: '/runs/:uid/tests' })
+    expect(vi.mocked(useRunTests)).toHaveBeenLastCalledWith(
+      UID,
+      expect.objectContaining({ sort: undefined, order: undefined }),
+    )
+  })
+
   it('clamps out-of-range pagination from the URL', () => {
     renderRoute(<RunTestsPage />, {
       route: `${ROUTE}?page=-1&pageSize=999`,

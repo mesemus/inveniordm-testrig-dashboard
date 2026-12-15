@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { ApiError, client, detailText } from './client'
-import type { components } from './schema'
+import type { components, paths } from './schema'
 
 export type TargetOut = components['schemas']['TargetOut']
 export type RunSummary = components['schemas']['RunSummary']
@@ -24,6 +24,16 @@ export type RunListPage = components['schemas']['Page_RunListItem_']
 export type MeOut = components['schemas']['MeOut']
 export type RerunOut = components['schemas']['RerunOut']
 export type HealthOut = components['schemas']['HealthOut']
+export type TestSortField = NonNullable<
+  NonNullable<paths['/api/runs/{uid}/tests']['get']['parameters']['query']>['sort']
+>
+export type SortOrder = 'asc' | 'desc'
+export type RunSortField = NonNullable<
+  NonNullable<paths['/api/targets/{code}/runs']['get']['parameters']['query']>['sort']
+>
+export type CompareSortField = NonNullable<
+  NonNullable<paths['/api/compare/tests']['get']['parameters']['query']>['sort']
+>
 /** Every status the UI can render: run/package/test enums plus the synthetic "flaky". */
 export type StatusValue = RunStatus | PackageStatus | TestStatusName | 'flaky'
 
@@ -85,6 +95,9 @@ export interface RunListParams {
   page: number
   pageSize: number
   status?: RunStatus[]
+  /** Omitted: newest first. */
+  sort?: RunSortField
+  order?: SortOrder
 }
 
 export function useRuns(
@@ -93,7 +106,15 @@ export function useRuns(
   options: PollOptions<RunListPage> = {},
 ) {
   return useQuery({
-    queryKey: ['runs', target, params.page, params.pageSize, params.status],
+    queryKey: [
+      'runs',
+      target,
+      params.page,
+      params.pageSize,
+      params.status,
+      params.sort,
+      params.order,
+    ],
     queryFn: async () =>
       unwrap(
         await client.GET('/api/targets/{code}/runs', {
@@ -103,6 +124,8 @@ export function useRuns(
               page: params.page,
               page_size: params.pageSize,
               status: params.status,
+              sort: params.sort,
+              order: params.order,
             },
           },
         }),
@@ -129,6 +152,9 @@ export interface RunTestsParams {
   package?: string
   status?: TestStatusName[]
   q?: string
+  /** Omitted: the API default (most severe audit findings, then failing tests first). */
+  sort?: TestSortField
+  order?: SortOrder
 }
 
 export function useRunTests(uid: string, params: RunTestsParams) {
@@ -145,6 +171,8 @@ export function useRunTests(uid: string, params: RunTestsParams) {
               package: params.package,
               status: params.status,
               q: params.q,
+              sort: params.sort,
+              order: params.order,
             },
           },
         }),
@@ -236,14 +264,16 @@ export function useCompareTests(
   kind: CompareKind,
   page: number,
   pageSize: number,
+  sort?: CompareSortField,
+  order?: SortOrder,
 ) {
   return useQuery({
-    queryKey: ['compare-tests', base, head, kind, page, pageSize],
+    queryKey: ['compare-tests', base, head, kind, page, pageSize, sort, order],
     queryFn: async () =>
       unwrap(
         await client.GET('/api/compare/tests', {
           params: {
-            query: { base, head, kind, page, page_size: pageSize },
+            query: { base, head, kind, page, page_size: pageSize, sort, order },
           },
         }),
       ),

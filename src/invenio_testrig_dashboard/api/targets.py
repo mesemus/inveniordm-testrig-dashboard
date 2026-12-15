@@ -1,6 +1,6 @@
 """Targets overview, per-target runs, matrix, and trend."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
 from sqlalchemy import func, select
@@ -19,8 +19,20 @@ from .schemas import (
     TargetOut,
     TrendPoint,
 )
+from .sorting import RUN_STATUS_RANK, Order, apply_sort
 
 router = APIRouter(prefix="/api", tags=["targets"])
+
+RunSortField = Literal["created", "status", "trigger", "duration", "failing", "error"]
+RUN_SORT_COLUMNS = {
+    "created": [Run.created_at],
+    # Within a status: the most failing tests first (asc) for completed runs.
+    "status": [RUN_STATUS_RANK, -Run.tests_failed],
+    "trigger": [Run.trigger, Run.triggered_by],
+    "duration": [Run.finished_at - Run.started_at],
+    "failing": [Run.tests_failed],
+    "error": [Run.error],
+}
 
 
 def _latest_runs(session, completed_only: bool) -> dict[int, RunSummary]:
@@ -86,6 +98,8 @@ def target_runs(
     page: PageNumber = 0,
     page_size: PageSize = 50,
     status: Annotated[list[RunStatus] | None, Query()] = None,
+    sort: RunSortField = "created",
+    order: Order | None = None,
 ) -> Page[RunListItem]:
     target = target_or_404(session, code)
     stmt = select(
@@ -108,7 +122,9 @@ def target_runs(
     ).where(Run.target_id == target.id)
     if status:
         stmt = stmt.where(Run.status.in_(status))
-    stmt = stmt.order_by(*NEWEST_FIRST)
+    # Without an explicit order: newest first for the date, the natural (asc) order otherwise.
+    order = order or ("desc" if sort == "created" else "asc")
+    stmt = apply_sort(stmt, RUN_SORT_COLUMNS[sort], order, NEWEST_FIRST)
 
     rows, total = paginate(session, stmt, page, page_size)
     return Page(

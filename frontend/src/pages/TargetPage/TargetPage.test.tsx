@@ -116,6 +116,26 @@ describe('TargetPage', () => {
     )
   })
 
+  it('sorts the runs on the server, newest first by default', async () => {
+    const user = userEvent.setup()
+    renderRoute(<TargetPage />, { route: '/targets/master?page=2', path: '/targets/:code' })
+
+    expect(JSON.parse(screen.getByTestId('data-grid').getAttribute('data-sort') ?? '')).toEqual([
+      { field: 'created_at', sort: 'desc' },
+    ])
+
+    await user.click(screen.getByRole('button', { name: 'sort tests desc' }))
+
+    expect(vi.mocked(useRuns)).toHaveBeenLastCalledWith(
+      'master',
+      { page: 0, pageSize: 50, sort: 'failing', order: 'desc' },
+      expect.any(Object),
+    )
+    expect(JSON.parse(screen.getByTestId('data-grid').getAttribute('data-sort') ?? '')).toEqual([
+      { field: 'tests', sort: 'desc' },
+    ])
+  })
+
   it('clamps out-of-range pagination from a shared URL', () => {
     renderRoute(<TargetPage />, {
       route: '/targets/master?page=-1&pageSize=999',

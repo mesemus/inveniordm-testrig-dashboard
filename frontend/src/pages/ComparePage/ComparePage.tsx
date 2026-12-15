@@ -12,12 +12,12 @@ import {
   Typography,
 } from '@mui/material'
 import { DataGrid } from '@mui/x-data-grid'
-import type { GridColDef, GridPaginationModel } from '@mui/x-data-grid'
+import type { GridColDef, GridPaginationModel, GridSortModel } from '@mui/x-data-grid'
 import { useEffect } from 'react'
 import { Link as RouterLink, useNavigate } from 'react-router'
 
 import { isMissingRecord, isUuid } from '../../api/client'
-import type { CompareKind, CompareTestItem } from '../../api/hooks'
+import type { CompareKind, CompareSortField, CompareTestItem } from '../../api/hooks'
 import type { RunDetail } from '../../api/hooks'
 import { useCompare, useCompareTests, useRun } from '../../api/hooks'
 import { Fact, Facts } from '../../components/Fact'
@@ -28,6 +28,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { RelativeTime } from '../../components/RelativeTime'
 import { Status } from '../../components/Status'
 import { PAGE_SIZES, readPagination, useQueryParams } from '../../hooks/useQueryParams'
+import { useServerSort } from '../../hooks/useServerSort'
 import { NotFoundPage } from '../NotFoundPage/NotFoundPage'
 
 // One row of tabs for everything the comparison shows: the three test lists first, then the
@@ -47,6 +48,15 @@ const TABS = Object.keys(TAB_LABELS) as CompareTab[]
 function isTestTab(tab: CompareTab): tab is CompareKind {
   return tab !== 'changed' && tab !== 'packages'
 }
+
+// Sorted on the server, over the whole tab. "Test" sorts by module, then name.
+const SORT_FIELDS: Record<string, CompareSortField> = {
+  package: 'package',
+  name: 'name',
+  base_status: 'base_status',
+  head_status: 'head_status',
+}
+const DEFAULT_SORT: GridSortModel = [{ field: 'package', sort: 'asc' }]
 
 const columns: GridColDef<CompareTestItem>[] = [
   { field: 'package', headerName: 'Package', width: 200 },
@@ -105,7 +115,8 @@ function CompareContent({ base, head }: { base: string; head: string }) {
   }, [base, head, headRun.data, update])
 
   const compare = useCompare(base, head)
-  const tests = useCompareTests(base, head, kind, page, pageSize)
+  const { sort, order, sortModel, onSortModelChange } = useServerSort(SORT_FIELDS, DEFAULT_SORT)
+  const tests = useCompareTests(base, head, kind, page, pageSize, sort, order)
 
   if (
     isMissingRecord(headRun.error) ||
@@ -245,6 +256,9 @@ function CompareContent({ base, head }: { base: string; head: string }) {
             rowCount={tests.data?.total ?? 0}
             paginationModel={{ page, pageSize }}
             onPaginationModelChange={changePage}
+            sortingMode="server"
+            sortModel={sortModel}
+            onSortModelChange={onSortModelChange}
             pageSizeOptions={[...PAGE_SIZES]}
             disableRowSelectionOnClick
             sx={CLICKABLE_ROWS_SX}
