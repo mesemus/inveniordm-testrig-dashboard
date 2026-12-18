@@ -18,8 +18,9 @@ import { Link as RouterLink, useNavigate } from 'react-router'
 
 import { isMissingRecord, isUuid } from '../../api/client'
 import type { CompareKind, CompareSortField, CompareTestItem } from '../../api/hooks'
-import type { RunDetail } from '../../api/hooks'
+import type { RunDetail, StatusValue } from '../../api/hooks'
 import { useCompare, useCompareTests, useRun } from '../../api/hooks'
+import { AUDIT_PACKAGE, AuditResult } from '../../components/Audit'
 import { Fact, Facts } from '../../components/Fact'
 import { clip } from '../../components/format'
 import { CLICKABLE_ROWS_SX, rowActivation } from '../../components/grid'
@@ -58,6 +59,26 @@ const SORT_FIELDS: Record<string, CompareSortField> = {
 }
 const DEFAULT_SORT: GridSortModel = [{ field: 'package', sort: 'asc' }]
 
+/** One side's status: the audit's exclamation mark for the audit package, else the semaphore. */
+function SideStatus({
+  pkg,
+  status,
+  severity,
+}: {
+  pkg: string
+  status: StatusValue | null
+  severity: string | null
+}) {
+  if (!status) {
+    return <>-</>
+  }
+  return pkg === AUDIT_PACKAGE ? (
+    <AuditResult status={status} severity={severity} />
+  ) : (
+    <Status status={status} />
+  )
+}
+
 const columns: GridColDef<CompareTestItem>[] = [
   { field: 'package', headerName: 'Package', width: 200 },
   {
@@ -71,15 +92,25 @@ const columns: GridColDef<CompareTestItem>[] = [
     field: 'base_status',
     headerName: 'Base',
     width: 140,
-    renderCell: (params) =>
-      params.row.base_status ? <Status status={params.row.base_status} /> : '-',
+    renderCell: (params) => (
+      <SideStatus
+        pkg={params.row.package}
+        status={params.row.base_status}
+        severity={params.row.base_severity}
+      />
+    ),
   },
   {
     field: 'head_status',
     headerName: 'Head',
     width: 140,
-    renderCell: (params) =>
-      params.row.head_status ? <Status status={params.row.head_status} /> : '-',
+    renderCell: (params) => (
+      <SideStatus
+        pkg={params.row.package}
+        status={params.row.head_status}
+        severity={params.row.head_severity}
+      />
+    ),
   },
 ]
 
@@ -235,8 +266,17 @@ function CompareContent({ base, head }: { base: string; head: string }) {
                       </span>
                     </TableCell>
                     <TableCell>
-                      {pkg.base_status ? <Status status={pkg.base_status} /> : '-'} →{' '}
-                      {pkg.head_status ? <Status status={pkg.head_status} /> : '-'}
+                      <SideStatus
+                        pkg={pkg.package}
+                        status={pkg.base_status}
+                        severity={pkg.base_severity}
+                      />{' '}
+                      →{' '}
+                      <SideStatus
+                        pkg={pkg.package}
+                        status={pkg.head_status}
+                        severity={pkg.head_severity}
+                      />
                     </TableCell>
                   </TableRow>
                 ))}
@@ -285,6 +325,7 @@ function RunSummaryLink({ run }: { run: RunDetail }) {
       <RelativeTime date={run.created_at} />
       {' · '}
       {run.tests_failed ? `${run.tests_failed} failing` : 'passed'}
+      {run.audit_findings ? ` · ${run.audit_findings} audit findings` : null}
     </>
   )
 }

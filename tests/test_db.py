@@ -348,6 +348,94 @@ def test_migration_0008_prefixes_audit_cases_with_their_ecosystem(engine):
             transaction.rollback()
 
 
+def test_migration_0010_takes_the_audit_out_of_the_run_counts(engine):
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        try:
+            config = alembic_config(connection)
+            command.downgrade(config, "0009")
+            target_id = connection.execute(
+                text(
+                    "INSERT INTO target (code, name, branch, schedule, enabled) "
+                    "VALUES ('m', 'm', 'm', '0 1 * * *', true) RETURNING id"
+                )
+            ).scalar_one()
+            run_id = connection.execute(
+                text(
+                    "INSERT INTO run (uid, target_id, status, trigger, testrig_ref, "
+                    "packages_total, packages_failed, tests_total, tests_failed, tests_skipped) "
+                    "VALUES (:uid, :target, 'completed', 'schedule', 'v1', 2, 2, 13, 4, 1) "
+                    "RETURNING id"
+                ),
+                {"uid": uuid.uuid4(), "target": target_id},
+            ).scalar_one()
+            for package, status, total, failed, skipped in (
+                ("pkg", "failed", 10, 1, 1),
+                ("audit", "failed", 3, 3, 0),
+            ):
+                connection.execute(
+                    text(
+                        "INSERT INTO package_result (run_id, package, status, has_junit, "
+                        "tests_total, tests_failed, tests_skipped) "
+                        "VALUES (:run, :p, :s, true, :t, :f, :sk)"
+                    ),
+                    {
+                        "run": run_id,
+                        "p": package,
+                        "s": status,
+                        "t": total,
+                        "f": failed,
+                        "sk": skipped,
+                    },
+                )
+            for name, severity in (("GHSA-1", "low"), ("GHSA-2", "moderate"), ("GHSA-3", None)):
+                case_id = connection.execute(
+                    text(
+                        "INSERT INTO test_case (package, classname, name, key_hash, "
+                        "first_seen_run_id) VALUES ('audit', 'python/x', :n, :k, :run) RETURNING id"
+                    ),
+                    {"n": name, "k": case_key("audit", "python/x", name), "run": run_id},
+                ).scalar_one()
+                connection.execute(
+                    text(
+                        "INSERT INTO test_result (run_id, test_case_id, status, severity) "
+                        "VALUES (:run, :case, 1, :severity)"
+                    ),
+                    {"run": run_id, "case": case_id, "severity": severity},
+                )
+
+            def counts():
+                return connection.execute(
+                    text(
+                        "SELECT packages_total, packages_failed, tests_total, tests_failed, "
+                        "tests_skipped FROM run WHERE id = :run"
+                    ),
+                    {"run": run_id},
+                ).one()
+
+            command.upgrade(config, "head")
+
+            assert tuple(counts()) == (1, 1, 10, 1, 1)
+            audit = connection.execute(
+                text("SELECT audit_findings, audit_severity FROM run WHERE id = :run"),
+                {"run": run_id},
+            ).one()
+            assert tuple(audit) == (3, "moderate")
+            severities = dict(
+                connection.execute(
+                    text("SELECT package, severity FROM package_result WHERE run_id = :run"),
+                    {"run": run_id},
+                ).all()
+            )
+            assert severities == {"pkg": None, "audit": "moderate"}
+
+            command.downgrade(config, "0009")
+            assert tuple(counts()) == (2, 2, 13, 4, 1)
+            command.upgrade(config, "head")
+        finally:
+            transaction.rollback()
+
+
 def _has_severity(connection) -> bool:
     return bool(
         connection.execute(

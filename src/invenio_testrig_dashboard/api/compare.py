@@ -23,9 +23,10 @@ class _PackageFacts(NamedTuple):
     status: PackageStatus | None
     version: str | None
     git_commit: str | None
+    severity: str | None
 
 
-EMPTY_FACTS = _PackageFacts(None, None, None)
+EMPTY_FACTS = _PackageFacts(None, None, None, None)
 
 
 def _comparable_runs(session, base: uuid.UUID, head: uuid.UUID):
@@ -47,13 +48,14 @@ def _flip_condition(base, head):
 
 def _packages(session, run_id: int) -> dict[str, _PackageFacts]:
     return {
-        row.package: _PackageFacts(row.status, row.version, row.git_commit)
+        row.package: _PackageFacts(row.status, row.version, row.git_commit, row.severity)
         for row in session.execute(
             select(
                 PackageResult.package,
                 PackageResult.status,
                 PackageResult.version,
                 PackageResult.git_commit,
+                PackageResult.severity,
             ).where(PackageResult.run_id == run_id)
         )
     }
@@ -82,6 +84,8 @@ def _changed_tests_stmt(base_id: int, head_id: int, kind: Kind, junit_both: set[
         TestCase.name,
         base_result.status.label("base_status"),
         head_result.status.label("head_status"),
+        base_result.severity.label("base_severity"),
+        head_result.severity.label("head_severity"),
     )
 
     if kind == "flipped":
@@ -148,6 +152,8 @@ def compare(base: uuid.UUID, head: uuid.UUID, session: SessionDep) -> CompareOut
                 package=name,
                 base_status=base_facts.status,
                 head_status=head_facts.status,
+                base_severity=base_facts.severity,
+                head_severity=head_facts.severity,
                 base_version=base_facts.version,
                 head_version=head_facts.version,
                 base_commit=base_facts.git_commit,
@@ -214,6 +220,8 @@ def compare_tests(
                 head_status=(
                     TestStatusName.of(row.head_status) if row.head_status is not None else None
                 ),
+                base_severity=row.base_severity,
+                head_severity=row.head_severity,
             )
             for row in rows
         ],

@@ -16,9 +16,9 @@ const MATRIX: MatrixOut = {
     { uid: '00000000-0000-0000-0000-000000000002', created_at: '2026-11-14T10:00:00Z' },
   ],
   packages: [
-    { package: 'pkg-a', cells: ['passed', 'failed'] },
-    { package: 'pkg-b', cells: ['failed', 'error'] },
-    { package: 'pkg-c', cells: [null, 'passed'] },
+    { package: 'pkg-a', cells: ['passed', 'failed'], severities: [null, null] },
+    { package: 'pkg-b', cells: ['failed', 'error'], severities: [null, null] },
+    { package: 'pkg-c', cells: [null, 'passed'], severities: [null, null] },
   ],
 }
 

@@ -28,6 +28,8 @@ function summary(overrides: Partial<RunSummary> = {}): RunSummary {
     tests_failed: 3,
     packages_total: 55,
     packages_failed: 1,
+    audit_findings: null,
+    audit_severity: null,
     progress_total: null,
     progress_done: null,
     progress_failed: null,

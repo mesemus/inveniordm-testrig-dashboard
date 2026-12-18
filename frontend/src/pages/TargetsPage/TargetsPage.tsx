@@ -7,6 +7,7 @@ import { Link as RouterLink, useNavigate } from 'react-router'
 
 import type { RunStatus, TargetOut } from '../../api/hooks'
 import { targetSource, useTargets } from '../../api/hooks'
+import { RunAudit } from '../../components/Audit'
 import { CLICKABLE_ROWS_SX, rowActivation } from '../../components/grid'
 import { PageError, PageLoading } from '../../components/PageState'
 import { PageHeader } from '../../components/PageHeader'
@@ -48,6 +49,7 @@ function LatestRun({ target }: { target: TargetOut }) {
   return (
     <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', minWidth: 0 }}>
       <Status status={latest.status} failing={latest.tests_failed} iconOnly />
+      <RunAudit findings={latest.audit_findings} severity={latest.audit_severity} iconOnly />
       <span>{LATEST_LABELS[latest.status] ?? statusLabel(latest.status)}</span>
       {summary && <Caption>· {summary}</Caption>}
       {failed > 0 && <Caption>· {failed} failed</Caption>}
@@ -92,7 +94,14 @@ const columns: GridColDef<TargetOut>[] = [
     width: 150,
     renderCell: ({ row }) =>
       row.latest_completed_run ? (
-        <Status status="completed" failing={row.latest_completed_run.tests_failed} />
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', height: '100%' }}>
+          <Status status="completed" failing={row.latest_completed_run.tests_failed} />
+          <RunAudit
+            findings={row.latest_completed_run.audit_findings}
+            severity={row.latest_completed_run.audit_severity}
+            iconOnly
+          />
+        </Stack>
       ) : (
         DASH
       ),

@@ -13,6 +13,7 @@ import { Link as RouterLink, useParams } from 'react-router'
 
 import { errorText, isMissingRecord, isNotFound } from '../../api/client'
 import { useRunTest, useTestCase, useTestCaseHistory, useTargets } from '../../api/hooks'
+import { AUDIT_PACKAGE, AuditResult } from '../../components/Audit'
 import { dateLabel } from '../../components/format'
 import { PageError, PageLoading } from '../../components/PageState'
 import { PageHeader } from '../../components/PageHeader'
@@ -147,10 +148,14 @@ function TestCaseContent({ caseId }: { caseId: number }) {
                 <MuiLink
                   component={RouterLink}
                   to={testsHref(item.uid, detail.package)}
-                  title={`${dateLabel(item.created_at)} — ${item.status}`}
+                  title={`${dateLabel(item.created_at)} — ${item.status}${item.severity ? ` (${item.severity})` : ''}`}
                   sx={{ display: 'inline-flex' }}
                 >
-                  <Status status={item.status} iconOnly size="small" noTooltip />
+                  {detail.package === AUDIT_PACKAGE ? (
+                    <AuditResult status={item.status} severity={item.severity} iconOnly noTooltip />
+                  ) : (
+                    <Status status={item.status} iconOnly size="small" noTooltip />
+                  )}
                 </MuiLink>
               )}
             </Box>

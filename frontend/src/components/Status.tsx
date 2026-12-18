@@ -14,7 +14,7 @@ import { STATUS_INK } from '../theme/overrides'
 
 type ChipColor = keyof typeof STATUS_INK
 
-interface StatusStyle {
+export interface StatusStyle {
   label: string
   color: ChipColor
   icon: ReactElement
@@ -77,7 +77,8 @@ function styleFor(status: StatusValue, failing?: number | null): StatusStyle {
   throw new Error(`Unknown status: ${String(unreachable)}`)
 }
 
-function statusIcon(
+// oxlint-disable-next-line react/only-export-components -- shared with the audit indicator
+export function statusIcon(
   style: StatusStyle,
   size: 'small' | 'medium',
   tooltip: string,

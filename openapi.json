@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Invenio Testrig Dashboard API",
-    "version": "0.9.3"
+    "version": "0.10.0"
   },
   "paths": {
     "/api/health": {
@@ -1155,6 +1155,28 @@
               }
             ]
           },
+          "base_severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Severity"
+          },
+          "head_severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head Severity"
+          },
           "base_version": {
             "anyOf": [
               {
@@ -1209,6 +1231,8 @@
           "package",
           "base_status",
           "head_status",
+          "base_severity",
+          "head_severity",
           "base_version",
           "head_version",
           "base_commit",
@@ -1254,6 +1278,28 @@
                 "type": "null"
               }
             ]
+          },
+          "base_severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Severity"
+          },
+          "head_severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head Severity"
           }
         },
         "type": "object",
@@ -1263,7 +1309,9 @@
           "classname",
           "name",
           "base_status",
-          "head_status"
+          "head_status",
+          "base_severity",
+          "head_severity"
         ],
         "title": "CompareTestItem"
       },
@@ -1320,13 +1368,25 @@
                 "type": "null"
               }
             ]
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
           }
         },
         "type": "object",
         "required": [
           "uid",
           "created_at",
-          "status"
+          "status",
+          "severity"
         ],
         "title": "HistoryItem"
       },
@@ -1394,12 +1454,27 @@
             },
             "type": "array",
             "title": "Cells"
+          },
+          "severities": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Severities"
           }
         },
         "type": "object",
         "required": [
           "package",
-          "cells"
+          "cells",
+          "severities"
         ],
         "title": "MatrixPackage"
       },
@@ -1554,6 +1629,17 @@
             ],
             "title": "Tests Skipped"
           },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
+          },
           "artifacts": {
             "additionalProperties": {
               "type": "string"
@@ -1575,6 +1661,7 @@
           "tests_total",
           "tests_failed",
           "tests_skipped",
+          "severity",
           "artifacts"
         ],
         "title": "PackageOut"
@@ -1943,6 +2030,28 @@
             ],
             "title": "Tests Skipped"
           },
+          "audit_findings": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audit Findings"
+          },
+          "audit_severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audit Severity"
+          },
           "progress_total": {
             "anyOf": [
               {
@@ -2036,6 +2145,8 @@
           "tests_total",
           "tests_failed",
           "tests_skipped",
+          "audit_findings",
+          "audit_severity",
           "progress_total",
           "progress_done",
           "progress_failed",
@@ -2142,6 +2253,28 @@
             ],
             "title": "Packages Failed"
           },
+          "audit_findings": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audit Findings"
+          },
+          "audit_severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audit Severity"
+          },
           "error": {
             "anyOf": [
               {
@@ -2215,6 +2348,8 @@
           "tests_failed",
           "packages_total",
           "packages_failed",
+          "audit_findings",
+          "audit_severity",
           "error",
           "progress_total",
           "progress_done",
@@ -2294,6 +2429,28 @@
             ],
             "title": "Packages Failed"
           },
+          "audit_findings": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audit Findings"
+          },
+          "audit_severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audit Severity"
+          },
           "progress_total": {
             "anyOf": [
               {
@@ -2352,6 +2509,8 @@
           "tests_failed",
           "packages_total",
           "packages_failed",
+          "audit_findings",
+          "audit_severity",
           "progress_total",
           "progress_done",
           "progress_failed",

@@ -104,6 +104,10 @@ class Run(Base):
     tests_total: Mapped[int | None] = mapped_column(Integer)
     tests_failed: Mapped[int | None] = mapped_column(Integer)
     tests_skipped: Mapped[int | None] = mapped_column(Integer)
+    # The dependency audit is not a test: its findings are counted here, not in the package and
+    # test counts above. NULL = no audit in this run; audit_severity = the worst finding's.
+    audit_findings: Mapped[int | None] = mapped_column(Integer)
+    audit_severity: Mapped[str | None] = mapped_column(Text)
     # Live progress while the run is running, read from GitHub's job list. Kept after
     # the run ends; the UI shows it only for a running run. progress_at NULL = never read.
     progress_total: Mapped[int | None] = mapped_column(Integer)
@@ -160,6 +164,8 @@ class PackageResult(Base):
     tests_total: Mapped[int | None] = mapped_column(Integer)
     tests_failed: Mapped[int | None] = mapped_column(Integer)
     tests_skipped: Mapped[int | None] = mapped_column(Integer)
+    # The audit package only: its worst finding's severity.
+    severity: Mapped[str | None] = mapped_column(Text)
 
     __table_args__ = (
         UniqueConstraint("run_id", "package", name="uq_package_result_run_id_package"),

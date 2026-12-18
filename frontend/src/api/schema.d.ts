@@ -332,6 +332,10 @@ export interface components {
             package: string;
             base_status: components["schemas"]["PackageStatus"] | null;
             head_status: components["schemas"]["PackageStatus"] | null;
+            /** Base Severity */
+            base_severity: string | null;
+            /** Head Severity */
+            head_severity: string | null;
             /** Base Version */
             base_version: string | null;
             /** Head Version */
@@ -355,6 +359,10 @@ export interface components {
             name: string;
             base_status: components["schemas"]["TestStatusName"] | null;
             head_status: components["schemas"]["TestStatusName"] | null;
+            /** Base Severity */
+            base_severity: string | null;
+            /** Head Severity */
+            head_severity: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -384,6 +392,8 @@ export interface components {
              */
             created_at: string;
             status: components["schemas"]["TestStatusName"] | null;
+            /** Severity */
+            severity: string | null;
         };
         /** HistoryOut */
         HistoryOut: {
@@ -405,6 +415,8 @@ export interface components {
             package: string;
             /** Cells */
             cells: (components["schemas"]["PackageStatus"] | null)[];
+            /** Severities */
+            severities: (string | null)[];
         };
         /** MatrixRun */
         MatrixRun: {
@@ -451,6 +463,8 @@ export interface components {
             tests_failed: number | null;
             /** Tests Skipped */
             tests_skipped: number | null;
+            /** Severity */
+            severity: string | null;
             /** Artifacts */
             artifacts: {
                 [key: string]: string;
@@ -575,6 +589,10 @@ export interface components {
             tests_failed: number | null;
             /** Tests Skipped */
             tests_skipped: number | null;
+            /** Audit Findings */
+            audit_findings: number | null;
+            /** Audit Severity */
+            audit_severity: string | null;
             /** Progress Total */
             progress_total: number | null;
             /** Progress Done */
@@ -616,6 +634,10 @@ export interface components {
             packages_total: number | null;
             /** Packages Failed */
             packages_failed: number | null;
+            /** Audit Findings */
+            audit_findings: number | null;
+            /** Audit Severity */
+            audit_severity: string | null;
             /** Error */
             error: string | null;
             /** Progress Total */
@@ -653,6 +675,10 @@ export interface components {
             packages_total: number | null;
             /** Packages Failed */
             packages_failed: number | null;
+            /** Audit Findings */
+            audit_findings: number | null;
+            /** Audit Severity */
+            audit_severity: string | null;
             /** Progress Total */
             progress_total: number | null;
             /** Progress Done */

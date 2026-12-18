@@ -54,10 +54,10 @@ def test_case_history(
             select(Run.id, Run.uid, Run.created_at).where(Run.id.in_(run_ids))
         )
     }
-    statuses = {
-        row.run_id: row.status
+    results = {
+        row.run_id: row
         for row in session.execute(
-            select(TestResult.run_id, TestResult.status).where(
+            select(TestResult.run_id, TestResult.status, TestResult.severity).where(
                 TestResult.test_case_id == case_id, TestResult.run_id.in_(run_ids)
             )
         )
@@ -69,7 +69,8 @@ def test_case_history(
             HistoryItem(
                 uid=runs[run_id].uid,
                 created_at=runs[run_id].created_at,
-                status=(TestStatusName.of(statuses[run_id]) if run_id in statuses else None),
+                status=(TestStatusName.of(results[run_id].status) if run_id in results else None),
+                severity=results[run_id].severity if run_id in results else None,
             )
             for run_id in run_ids
             if run_id in runs

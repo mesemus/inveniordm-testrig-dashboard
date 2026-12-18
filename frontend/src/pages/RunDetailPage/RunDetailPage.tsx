@@ -8,6 +8,7 @@ import {
   DialogContent,
   DialogTitle,
   Link as MuiLink,
+  Stack,
   Typography,
 } from '@mui/material'
 import { DataGrid } from '@mui/x-data-grid'
@@ -19,6 +20,7 @@ import { isMissingRecord, isUuid } from '../../api/client'
 import type { PackageOut, PackageStatus } from '../../api/hooks'
 import { REFRESH_MS, isActiveStatus, useRun } from '../../api/hooks'
 import { ArtifactsMenu } from '../../components/ArtifactsMenu'
+import { AUDIT_PACKAGE, AuditResult, RunAudit } from '../../components/Audit'
 import { CompareMenu } from '../../components/CompareMenu'
 import { Fact, Facts } from '../../components/Fact'
 import { durationLabel, formatDurationSeconds, testCounts } from '../../components/format'
@@ -41,7 +43,8 @@ function testsHref(uid: string, packageName?: string): string {
   return `/runs/${encodeURIComponent(uid)}/tests?${params.toString()}`
 }
 
-// Failing packages lead the table; everything else is alphabetical. 'repo' is always last.
+// Failing packages lead the table; everything else is alphabetical. 'repo' and then the audit
+// (not a test, so its findings don't count as failures) are always last.
 const PACKAGE_STATUS_ORDER: Record<PackageStatus, number> = {
   failed: 0,
   error: 1,
@@ -52,9 +55,14 @@ const PACKAGE_STATUS_ORDER: Record<PackageStatus, number> = {
 
 function sortPackages(packages: PackageOut[]): PackageOut[] {
   const hasFailure = packages.some(
-    (pkg) => pkg.status === 'failed' || pkg.status === 'error',
+    (pkg) => pkg.package !== AUDIT_PACKAGE && (pkg.status === 'failed' || pkg.status === 'error'),
   )
   return [...packages].sort((a, b) => {
+    const aAudit = a.package === AUDIT_PACKAGE
+    const bAudit = b.package === AUDIT_PACKAGE
+    if (aAudit !== bAudit) {
+      return aAudit ? 1 : -1
+    }
     const aRepo = a.package === 'repo'
     const bRepo = b.package === 'repo'
     if (aRepo !== bRepo) {
@@ -96,7 +104,16 @@ function RunDetailContent({ uid }: { uid: string }) {
         field: 'status',
         headerName: 'Status',
         width: 150,
-        renderCell: (params) => <Status status={params.row.status} />,
+        renderCell: (params) =>
+          params.row.package === AUDIT_PACKAGE ? (
+            <AuditResult
+              status={params.row.status}
+              severity={params.row.severity}
+              findings={params.row.tests_failed}
+            />
+          ) : (
+            <Status status={params.row.status} />
+          ),
       },
       {
         field: 'package',
@@ -176,7 +193,12 @@ function RunDetailContent({ uid }: { uid: string }) {
         ]}
         title={`Run ${run.uid.slice(0, 8)}`}
         titleAttribute={run.uid}
-        status={<Status status={run.status} failing={run.tests_failed} size="medium" />}
+        status={
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+            <Status status={run.status} failing={run.tests_failed} size="medium" />
+            <RunAudit findings={run.audit_findings} severity={run.audit_severity} size="medium" />
+          </Stack>
+        }
         actions={
           <>
             <RefreshCountdown

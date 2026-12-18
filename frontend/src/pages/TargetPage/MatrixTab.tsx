@@ -4,6 +4,7 @@ import { Link as RouterLink } from 'react-router'
 
 import { isNotFound } from '../../api/client'
 import { useMatrix } from '../../api/hooks'
+import { AUDIT_PACKAGE, AuditResult } from '../../components/Audit'
 import { dateTimeLabel } from '../../components/format'
 import { PageError, PageLoading } from '../../components/PageState'
 import { RelativeTime } from '../../components/RelativeTime'
@@ -91,17 +92,23 @@ export function MatrixTab({ target }: { target: string }) {
             {order.map((index) => {
               const run = data.runs[index]
               const status = pkg.cells[index] ?? null
+              const severity = pkg.severities[index] ?? null
+              const title = `${pkg.package}, ${dateTimeLabel(run.created_at)}: ${status}${severity ? ` (${severity})` : ''}`
               return (
                 <Box key={run.uid} sx={{ display: 'flex', justifyContent: 'center' }}>
                   {status === null ? null : (
                     <MuiLink
                       component={RouterLink}
                       to={testsHref(run.uid, pkg.package)}
-                      title={`${pkg.package}, ${dateTimeLabel(run.created_at)}: ${status}`}
-                      aria-label={`${pkg.package}, ${dateTimeLabel(run.created_at)}: ${status}`}
+                      title={title}
+                      aria-label={title}
                       sx={{ display: 'inline-flex' }}
                     >
-                      <Status status={status} iconOnly size="small" noTooltip />
+                      {pkg.package === AUDIT_PACKAGE ? (
+                        <AuditResult status={status} severity={severity} iconOnly noTooltip />
+                      ) : (
+                        <Status status={status} iconOnly size="small" noTooltip />
+                      )}
                     </MuiLink>
                   )}
                 </Box>

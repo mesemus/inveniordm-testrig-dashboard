@@ -8,7 +8,11 @@ type Cells = MatrixOut['packages'][number]['cells']
 function matrix(packages: Record<string, Cells>): MatrixOut {
   return {
     runs: [],
-    packages: Object.entries(packages).map(([name, cells]) => ({ package: name, cells })),
+    packages: Object.entries(packages).map(([name, cells]) => ({
+      package: name,
+      cells,
+      severities: cells.map(() => null),
+    })),
   }
 }
 
@@ -42,7 +46,7 @@ describe('orderPackages', () => {
 
   it('counts only failed and error cells, not skipped, not run or absent', () => {
     const cells: Cells = ['failed', 'error', 'skipped', 'not_run', null, 'passed']
-    expect(shownFailures({ package: 'p', cells })).toBe(2)
+    expect(shownFailures({ package: 'p', cells, severities: [] })).toBe(2)
   })
 
   it('does not reorder the input', () => {

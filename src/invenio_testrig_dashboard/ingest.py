@@ -31,7 +31,7 @@ from .models import PackageResult, Run, TestCase, TestResult, case_key
 from .parsing import InvalidResults, ParsedRun, parse_run_dir
 from .runs import RunRef, is_run_name, mark_infra_error, short_error
 from .settings import Settings
-from .status import FAILING, PackageStatus, RunStatus, TestStatus
+from .status import AUDIT_PACKAGE, FAILING, PackageStatus, RunStatus, TestStatus, worst_severity
 from .storage import run_prefix, upload_dir
 
 # Planner statistics for the tables a run bulk-loads (an allowed text() exception: a fixed
@@ -40,8 +40,6 @@ ANALYZE_RESULTS = text("ANALYZE test_result, test_case")
 
 log = logging.getLogger(__name__)
 
-FAILING_STATUSES = {int(status) for status in FAILING}
-SKIPPED_STATUS = int(TestStatus.SKIPPED)
 
 # Not in models.py: this table is not part of the schema, and Alembic must not see it.
 TMP_CASES = Table(
@@ -193,6 +191,7 @@ def _write_rows(session: Session, run_id: int, parsed: ParsedRun) -> _Summary:
                 "tests_total": len(package.cases),
                 "tests_failed": failed,
                 "tests_skipped": skipped,
+                "severity": worst_severity(case.severity for case in package.cases),
             }
         )
         for case in package.cases:
@@ -243,15 +242,17 @@ def _write_rows(session: Session, run_id: int, parsed: ParsedRun) -> _Summary:
         )
     )
 
+    # The audit's findings are not test failures: counted apart from the tests and packages.
+    tests = [package for package in parsed.packages if package.name != AUDIT_PACKAGE]
+    audit = next((package for package in parsed.packages if package.name == AUDIT_PACKAGE), None)
+    test_cases = [case for package in tests for case in package.cases]
     summary = _Summary(
-        packages_total=len(parsed.packages),
+        packages_total=len(tests),
         packages_failed=sum(
-            1
-            for package in parsed.packages
-            if package.status in (PackageStatus.FAILED, PackageStatus.ERROR)
+            1 for package in tests if package.status in (PackageStatus.FAILED, PackageStatus.ERROR)
         ),
-        tests_total=len(case_rows),
-        tests_failed=sum(1 for row in case_rows if row[4] in FAILING_STATUSES),
+        tests_total=len(test_cases),
+        tests_failed=sum(1 for case in test_cases if case.status in FAILING),
     )
     session.execute(
         update(Run)
@@ -266,7 +267,13 @@ def _write_rows(session: Session, run_id: int, parsed: ParsedRun) -> _Summary:
             packages_failed=summary.packages_failed,
             tests_total=summary.tests_total,
             tests_failed=summary.tests_failed,
-            tests_skipped=sum(1 for row in case_rows if row[4] == SKIPPED_STATUS),
+            tests_skipped=sum(1 for case in test_cases if case.status is TestStatus.SKIPPED),
+            audit_findings=(
+                sum(1 for case in audit.cases if case.status in FAILING) if audit else None
+            ),
+            audit_severity=(
+                worst_severity(case.severity for case in audit.cases) if audit else None
+            ),
         )
     )
     return summary

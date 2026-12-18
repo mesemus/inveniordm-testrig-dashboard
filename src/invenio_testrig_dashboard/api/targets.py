@@ -46,6 +46,8 @@ def _latest_runs(session, completed_only: bool) -> dict[int, RunSummary]:
         Run.tests_failed,
         Run.packages_total,
         Run.packages_failed,
+        Run.audit_findings,
+        Run.audit_severity,
         Run.progress_total,
         Run.progress_done,
         Run.progress_failed,
@@ -114,6 +116,8 @@ def target_runs(
         Run.tests_failed,
         Run.packages_total,
         Run.packages_failed,
+        Run.audit_findings,
+        Run.audit_severity,
         Run.error,
         Run.progress_total,
         Run.progress_done,
@@ -148,13 +152,18 @@ def target_matrix(
     runs = list(reversed(runs))  # oldest -> newest for the UI
 
     cells: dict[tuple[int, str], object] = {}
+    severities: dict[tuple[int, str], str | None] = {}
     if runs:
         for row in session.execute(
-            select(PackageResult.run_id, PackageResult.package, PackageResult.status).where(
-                PackageResult.run_id.in_([run.id for run in runs])
-            )
+            select(
+                PackageResult.run_id,
+                PackageResult.package,
+                PackageResult.status,
+                PackageResult.severity,
+            ).where(PackageResult.run_id.in_([run.id for run in runs]))
         ):
             cells[(row.run_id, row.package)] = row.status
+            severities[(row.run_id, row.package)] = row.severity
 
     packages = sorted({package for _, package in cells})
     return MatrixOut(
@@ -163,6 +172,7 @@ def target_matrix(
             MatrixPackage(
                 package=package,
                 cells=[cells.get((run.id, package)) for run in runs],
+                severities=[severities.get((run.id, package)) for run in runs],
             )
             for package in packages
         ],

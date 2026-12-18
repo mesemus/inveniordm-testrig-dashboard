@@ -8,6 +8,7 @@ function item(status: HistoryItem['status'], day = 1): HistoryItem {
     uid: `00000000-0000-0000-0000-00000000010${day}`,
     created_at: `2026-11-0${day}T10:00:00Z`,
     status,
+    severity: null,
   }
 }
 

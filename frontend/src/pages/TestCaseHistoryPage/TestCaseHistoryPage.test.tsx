@@ -53,6 +53,7 @@ function history(statuses: Array<'passed' | 'failed' | 'error' | 'skipped' | nul
       uid: `00000000-0000-0000-0000-00000000010${index}`,
       created_at: `2026-11-0${index + 1}T10:00:00Z`,
       status,
+      severity: null,
     })),
   }
 }

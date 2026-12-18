@@ -90,6 +90,8 @@ def run_detail(uid: uuid.UUID, session: SessionDep) -> RunDetail:
         tests_total=run.tests_total,
         tests_failed=run.tests_failed,
         tests_skipped=run.tests_skipped,
+        audit_findings=run.audit_findings,
+        audit_severity=run.audit_severity,
         progress_total=run.progress_total,
         progress_done=run.progress_done,
         progress_failed=run.progress_failed,
@@ -108,6 +110,7 @@ def run_detail(uid: uuid.UUID, session: SessionDep) -> RunDetail:
                 tests_total=package.tests_total,
                 tests_failed=package.tests_failed,
                 tests_skipped=package.tests_skipped,
+                severity=package.severity,
                 artifacts=expected_artifacts(run.uid, package),
             )
             for package in packages

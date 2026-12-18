@@ -14,6 +14,7 @@ import {
   useRuns,
   useTargets,
 } from '../../api/hooks'
+import { RunAudit } from '../../components/Audit'
 import { clip, durationLabel, testCounts } from '../../components/format'
 import { CLICKABLE_ROWS_SX, rowActivation } from '../../components/grid'
 import { PageError, PageLoading } from '../../components/PageState'
@@ -57,6 +58,7 @@ const columns: GridColDef<RunListItem>[] = [
       return (
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
           <Status status={params.row.status} failing={params.row.tests_failed} />
+          <RunAudit findings={params.row.audit_findings} severity={params.row.audit_severity} iconOnly />
           {summary && (
             <Typography variant="caption" color="text.secondary">
               {summary}

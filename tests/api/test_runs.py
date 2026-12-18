@@ -90,7 +90,9 @@ def test_page_and_filter_bounds(client, make_run):
     )
 
 
-def _ingest_with_audit(make_run, session_factory, s3, settings, tmp_path, vulnerabilities):
+def _ingest_with_audit(
+    make_run, session_factory, s3, settings, tmp_path, vulnerabilities, status="failed"
+):
     """The `ok` fixture (ordinary tests) plus an audit with these vulnerabilities."""
     report = tmp_path / "report"
     shutil.copytree(FIXTURES / "ok", report)
@@ -101,7 +103,7 @@ def _ingest_with_audit(make_run, session_factory, s3, settings, tmp_path, vulner
         "has_original_junit": False,
         "has_patched_junit": False,
         "original": {"status": "skipped", **side},
-        "patched": {"status": "failed", **side},
+        "patched": {"status": status, **side},
     }
     data["audit_vulnerabilities"] = vulnerabilities
     (report / "data.json").write_text(json.dumps(data))
@@ -137,6 +139,52 @@ def test_audit_findings_carry_their_severity(
     detail = client.get(f"/api/runs/{run.uid}/tests/{jinja['test_case_id']}").json()
     assert detail["severity"] == "high"
     assert "severity: high" in detail["message"]
+
+
+def test_audit_findings_are_counted_apart_from_the_tests(
+    client, make_run, session_factory, s3, settings, tmp_path
+):
+    clean = _ingest_with_audit(
+        make_run, session_factory, s3, settings, tmp_path / "a", [], status="success"
+    )
+    vulnerable = _ingest_with_audit(
+        make_run,
+        session_factory,
+        s3,
+        settings,
+        tmp_path / "b",
+        [
+            {"package": "a", "id": "GHSA-low", "severity": "low"},
+            {"package": "b", "id": "GHSA-high", "severity": "high"},
+            {"package": "c", "id": "GHSA-unknown"},
+        ],
+    )
+    before = client.get(f"/api/runs/{clean.uid}").json()
+    run = client.get(f"/api/runs/{vulnerable.uid}").json()
+
+    # The findings change neither the test nor the package counts.
+    for field in (
+        "tests_total",
+        "tests_failed",
+        "tests_skipped",
+        "packages_total",
+        "packages_failed",
+    ):
+        assert run[field] == before[field], field
+    assert (run["audit_findings"], run["audit_severity"]) == (3, "high")
+    audit = next(package for package in run["packages"] if package["package"] == "audit")
+    assert (audit["tests_failed"], audit["severity"]) == (3, "high")
+    other = next(package for package in run["packages"] if package["package"] != "audit")
+    assert other["severity"] is None
+
+    listed = client.get("/api/targets/master/runs").json()["items"]
+    assert {item["uid"]: item["audit_findings"] for item in listed} == {
+        str(vulnerable.uid): 3,
+        str(clean.uid): 0,
+    }
+    matrix = client.get("/api/targets/master/matrix").json()
+    audit_row = next(row for row in matrix["packages"] if row["package"] == "audit")
+    assert audit_row["severities"] == [None, "high"]
 
 
 def test_run_tests_put_the_most_severe_findings_first(

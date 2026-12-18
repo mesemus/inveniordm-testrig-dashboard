@@ -24,6 +24,7 @@ import { Link as RouterLink, useParams } from 'react-router'
 import { errorText, isNotFound, isUuid } from '../../api/client'
 import type { PackageOut, TestListItem, TestSortField, TestStatusName } from '../../api/hooks'
 import { useRun, useRunTest, useRunTests } from '../../api/hooks'
+import { AUDIT_PACKAGE, AuditResult } from '../../components/Audit'
 import { clip, formatDurationSeconds, safeApiUrl } from '../../components/format'
 import { CLICKABLE_ROWS_SX, rowActivation } from '../../components/grid'
 import { PageError, PageLoading } from '../../components/PageState'
@@ -50,8 +51,6 @@ const SORT_FIELDS: Record<string, TestSortField> = {
 }
 // What the API does without ?sort=: the most severe audit findings first, then failing tests.
 const DEFAULT_SORT: GridSortModel = [{ field: 'severity', sort: 'asc' }]
-// testrig's synthetic package holding the dependency audit (pip-audit, pnpm audit).
-const AUDIT_PACKAGE = 'audit'
 
 const COLUMNS: GridColDef<TestListItem>[] = [
   {
@@ -60,7 +59,11 @@ const COLUMNS: GridColDef<TestListItem>[] = [
     width: 170,
     renderCell: (params) => (
       <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
-        <Status status={params.row.status} />
+        {params.row.package === AUDIT_PACKAGE ? (
+          <AuditResult status={params.row.status} severity={params.row.severity} />
+        ) : (
+          <Status status={params.row.status} />
+        )}
         {params.row.flaky && <Status status="flaky" iconOnly />}
       </Stack>
     ),
@@ -133,7 +136,11 @@ function RunTestDrawer({
         {data && (
           <>
             <Stack direction="row" spacing={1} sx={{ mb: 1, alignItems: 'center' }}>
-              <Status status={data.status} />
+              {data.package === AUDIT_PACKAGE ? (
+                <AuditResult status={data.status} severity={data.severity} />
+              ) : (
+                <Status status={data.status} />
+              )}
               <Severity severity={data.severity} />
               <Typography variant="body2">{data.package}</Typography>
               <Typography variant="body2" color="text.secondary">

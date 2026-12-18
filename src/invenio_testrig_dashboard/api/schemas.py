@@ -34,6 +34,8 @@ class RunSummary(BaseModel):
     tests_failed: int | None
     packages_total: int | None
     packages_failed: int | None
+    audit_findings: int | None
+    audit_severity: str | None
     progress_total: int | None
     progress_done: int | None
     progress_failed: list[str] | None
@@ -66,6 +68,8 @@ class RunListItem(BaseModel):
     tests_failed: int | None
     packages_total: int | None
     packages_failed: int | None
+    audit_findings: int | None
+    audit_severity: str | None
     error: str | None
     progress_total: int | None
     progress_done: int | None
@@ -81,6 +85,8 @@ class MatrixRun(BaseModel):
 class MatrixPackage(BaseModel):
     package: str
     cells: list[PackageStatus | None]
+    # The audit package's worst finding per run, parallel to cells; None elsewhere.
+    severities: list[str | None]
 
 
 class MatrixOut(BaseModel):
@@ -109,6 +115,7 @@ class PackageOut(BaseModel):
     tests_total: int | None
     tests_failed: int | None
     tests_skipped: int | None
+    severity: str | None
     artifacts: dict[str, str]
 
 
@@ -157,6 +164,8 @@ class RunDetail(BaseModel):
     tests_total: int | None
     tests_failed: int | None
     tests_skipped: int | None
+    audit_findings: int | None
+    audit_severity: str | None
     progress_total: int | None
     progress_done: int | None
     progress_failed: list[str] | None
@@ -201,6 +210,7 @@ class HistoryItem(BaseModel):
     uid: uuid.UUID
     created_at: datetime
     status: TestStatusName | None
+    severity: str | None
 
 
 class HistoryOut(BaseModel):
@@ -212,6 +222,8 @@ class ComparePackage(BaseModel):
     package: str
     base_status: PackageStatus | None
     head_status: PackageStatus | None
+    base_severity: str | None
+    head_severity: str | None
     base_version: str | None
     head_version: str | None
     base_commit: str | None
@@ -239,3 +251,5 @@ class CompareTestItem(BaseModel):
     name: str
     base_status: TestStatusName | None
     head_status: TestStatusName | None
+    base_severity: str | None
+    head_severity: str | None
