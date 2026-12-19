@@ -105,7 +105,9 @@ describe('TargetsPage', () => {
     )
 
     expect(screen.getByText('7 failing')).toBeInTheDocument()
-    expect(screen.getByText('120')).toBeInTheDocument()
+    // Failed tests: the failures, the total only in the tooltip
+    expect(screen.getByText('7')).toHaveAttribute('title', '7 of 120 tests failed')
+    expect(screen.queryByText('120')).not.toBeInTheDocument()
     expect(screen.getByText('Queued')).toBeInTheDocument()
     expect(screen.queryByText(/last completed/)).not.toBeInTheDocument()
   })
@@ -163,6 +165,21 @@ describe('TargetsPage', () => {
     await user.click(screen.getByText('Disabled'))
 
     expect(screen.getByText('target page')).toBeInTheDocument()
+  })
+
+  it('does not repeat the Result icons when the latest run is the completed one', () => {
+    vi.mocked(useTargets).mockReturnValue(
+      queryResult([{ ...TARGETS[1], latest_run: COMPLETED, latest_completed_run: COMPLETED }]),
+    )
+
+    render(
+      <MemoryRouter>
+        <TargetsPage />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('Completed')).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: '7 failing' })).not.toBeInTheDocument()
   })
 
   it('shows the live progress and failed count of a running target', () => {

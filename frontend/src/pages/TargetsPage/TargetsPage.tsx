@@ -48,8 +48,13 @@ function LatestRun({ target }: { target: TargetOut }) {
   const failed = failedSoFar(latest)
   return (
     <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', minWidth: 0 }}>
-      <Status status={latest.status} failing={latest.tests_failed} iconOnly />
-      <RunAudit findings={latest.audit_findings} severity={latest.audit_severity} iconOnly />
+      {/* a completed run is the one Result already shows: no repeated icons */}
+      {latest.status !== 'completed' && (
+        <>
+          <Status status={latest.status} failing={latest.tests_failed} iconOnly />
+          <RunAudit findings={latest.audit_findings} severity={latest.audit_severity} iconOnly />
+        </>
+      )}
       <span>{LATEST_LABELS[latest.status] ?? statusLabel(latest.status)}</span>
       {summary && <Caption>· {summary}</Caption>}
       {failed > 0 && <Caption>· {failed} failed</Caption>}
@@ -108,15 +113,22 @@ const columns: GridColDef<TargetOut>[] = [
   },
   {
     field: 'tests',
-    headerName: 'Tests',
-    width: 110,
+    headerName: 'Failed tests',
+    width: 120,
     align: 'right',
     headerAlign: 'right',
-    renderCell: ({ row }) => (
-      <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-        {row.latest_completed_run?.tests_total ?? DASH}
-      </span>
-    ),
+    renderCell: ({ row }) => {
+      const run = row.latest_completed_run
+      const total = run?.tests_total
+      return (
+        <span
+          style={{ fontVariantNumeric: 'tabular-nums' }}
+          title={total != null ? `${run?.tests_failed ?? 0} of ${total} tests failed` : undefined}
+        >
+          {run?.tests_failed ?? DASH}
+        </span>
+      )
+    },
   },
   {
     field: 'latest_run',
