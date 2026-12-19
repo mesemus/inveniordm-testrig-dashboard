@@ -25,10 +25,9 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-# testrig is a locked dependency, not downloaded per dispatch. Upgrading it is a
-# reviewed change of this line plus `uv lock`; dispatch/testrig_ref() reads the commit from the
-# installed metadata, so the local CLI and the GitHub workflow can never disagree.
-invenio-testrig = { git = "https://github.com/oarepo/invenio-testrig", rev = "63bd958671a1cfb7df333e2d122d5971de9ea1d2" }
+# testrig master, for the dispatch CLI; the GitHub workflow runs master as well (dispatch.TESTRIG_REF).
+# `uv lock -P invenio-testrig` picks up a newer master for the CLI.
+invenio-testrig = { git = "https://github.com/oarepo/invenio-testrig", branch = "master" }
 
 [project.scripts]
 invenio-testrig-dashboard = "invenio_testrig_dashboard.cli:main"

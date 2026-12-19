@@ -27,7 +27,7 @@ RUN npm run build
 # dependency, so nothing is downloaded at run time and no uv/uvx is needed there.
 # Same base as the runtime: the venv's compiled wheels must match its C library (musl).
 FROM ${PYTHON_IMAGE} AS builder
-COPY --from=ghcr.io/astral-sh/uv:0.13.8 /uv /bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /bin/uv
 
 # git: testrig is a git dependency. Build-time only here; the runtime has its own.
 RUN apk add --no-cache git

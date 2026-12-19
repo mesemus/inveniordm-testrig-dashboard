@@ -221,9 +221,10 @@ def test_no_cronjobs_one_scheduler_pod(deployed_docs):
 
 
 def test_the_crontab(deployed_docs):
-    # 5 targets x 900 s + 10 min for dispatch; every job stopped by `timeout` if it hangs.
+    # targets x 900 s + 10 min for dispatch; every job stopped by `timeout` if it hangs.
+    targets = len(yaml.safe_load(VALUES.read_text())["config"]["targets"])
     assert crontab(deployed_docs) == [
-        "*/15 * * * * timeout -s TERM 5100 invenio-testrig-dashboard dispatch",
+        f"*/15 * * * * timeout -s TERM {targets * 900 + 600} invenio-testrig-dashboard dispatch",
         "*/2 * * * * timeout -s TERM 1800 invenio-testrig-dashboard ingest",
         "0 3 * * * timeout -s TERM 3600 invenio-testrig-dashboard backup",
     ]

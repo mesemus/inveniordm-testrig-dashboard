@@ -23,7 +23,7 @@ SEED_REPOSITORY = "oarepo/invenio-rdm-seed"
 RUNNER_REPOSITORY = "oarepo/invenio-testrig-dashboard-runner"
 
 
-# The real value comes from the installed testrig (dispatch.testrig_ref()); fixture rows
+# The real value is dispatch.TESTRIG_REF; fixture rows
 # only need a value for a NOT NULL column.
 TESTRIG_REF = "v1.0.0-test"
 

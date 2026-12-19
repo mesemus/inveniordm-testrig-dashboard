@@ -1,4 +1,3 @@
-import importlib.metadata
 import os
 import shutil
 import signal
@@ -6,7 +5,6 @@ import subprocess
 import sys
 import threading
 import time
-import tomllib
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -709,42 +707,18 @@ def test_default_run_testrig_kills_the_process_group_on_timeout(monkeypatch, tmp
     assert time.perf_counter() - started < 3
 
 
-def test_command_pins_the_github_workflow_to_the_installed_testrig(settings, tmp_path):
+def test_command_runs_the_github_workflow_on_testrig_master(settings, tmp_path):
     configured = settings.model_copy(
         update={"testrig_config": {"github": [], "seed_repository": {}}}
     )
-    pinned = dispatch_module.testrig_ref()
     for current in (settings, configured):
         command = build_testrig_command(current, tmp_path / "testrig.yaml", MASTER, RUN_UID)
 
         # The venv's own console script: nothing is downloaded at dispatch time.
         assert command[0] == dispatch_module.TESTRIG_EXECUTABLE
         assert "uvx" not in command
-        # Without these, the workflow on GitHub runs testrig master.
-        assert command[command.index("--testrig-branch") + 1] == pinned
+        assert command[command.index("--testrig-branch") + 1] == "master"
         assert command[command.index("--testrig-repository") + 1] == "oarepo/invenio-testrig"
-
-
-def test_testrig_ref_is_the_commit_pinned_in_pyproject():
-    pyproject = Path(__file__).parents[1] / "pyproject.toml"
-    pinned = tomllib.loads(pyproject.read_text())["tool"]["uv"]["sources"]["invenio-testrig"]
-
-    assert dispatch_module.testrig_ref() == pinned["rev"]
-    assert len(dispatch_module.testrig_ref()) == 40
-
-
-def test_a_testrig_without_a_commit_is_refused(monkeypatch):
-    class EditableDistribution:
-        def read_text(self, name):
-            return '{"url": "/src/invenio-testrig", "dir_info": {"editable": true}}'
-
-    monkeypatch.setattr(importlib.metadata, "distribution", lambda name: EditableDistribution())
-    dispatch_module.testrig_ref.cache_clear()
-    try:
-        with pytest.raises(dispatch_module.TestrigNotPinned, match="pyproject.toml"):
-            dispatch_module.testrig_ref()
-    finally:
-        dispatch_module.testrig_ref.cache_clear()
 
 
 class _ProcessDied(BaseException):

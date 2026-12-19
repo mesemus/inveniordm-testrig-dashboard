@@ -2,9 +2,7 @@
 # Copy to config.yaml (git-ignored) or point ITD_CONFIG_FILE at this file.
 # Secrets are NOT here: they come from environment variables (see .env.example).
 
-# The testrig version is NOT configured here: testrig is a locked dependency, pinned to a commit in
-# pyproject.toml ([tool.uv.sources]) and installed by `uv sync` / the image build. `itd dispatch`
-# reads the commit from the installed package, so the local CLI and the GitHub workflow agree.
+# The testrig version is NOT configured here: the GitHub workflow always runs testrig master.
 
 # Optional full testrig config. Leave unset to use testrig's built-in defaults (the seed
 # repository is still overridden per target). testrig does not merge partial configs, so a

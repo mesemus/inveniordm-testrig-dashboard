@@ -1,15 +1,19 @@
-import PriorityHigh from '@mui/icons-material/PriorityHigh'
-import VerifiedUserOutlined from '@mui/icons-material/VerifiedUserOutlined'
-import { Chip, Tooltip } from '@mui/material'
+import { Box, Chip, Tooltip } from '@mui/material'
 
 import type { StatusValue } from '../api/hooks'
 import { Status, type StatusStyle, statusIcon } from './Status'
+import shieldCritical from './audit-icons/shield-critical.svg'
+import shieldHigh from './audit-icons/shield-high.svg'
+import shieldLow from './audit-icons/shield-low.svg'
+import shieldModerate from './audit-icons/shield-moderate.svg'
+import shieldOk from './audit-icons/shield-ok.svg'
 
 /** testrig's synthetic package holding the dependency audit (pip-audit, pnpm audit). */
 export const AUDIT_PACKAGE = 'audit'
 
-// The audit is not a test: its findings get an exclamation mark coloured by severity, never the
-// tests' pass / fail semaphore. Red for critical / high, orange for moderate, plain otherwise.
+// The audit is not a test: its findings get a shield by severity (the icons testrig's report
+// uses), never the tests' pass / fail semaphore. Chips: red for critical / high, orange for
+// moderate, plain otherwise.
 const COLORS: Record<string, StatusStyle['color']> = {
   critical: 'error',
   high: 'error',
@@ -17,16 +21,35 @@ const COLORS: Record<string, StatusStyle['color']> = {
   medium: 'warning',
 }
 
+const SHIELDS: Record<string, string> = {
+  critical: shieldCritical,
+  high: shieldHigh,
+  moderate: shieldModerate,
+  medium: shieldModerate,
+  low: shieldLow,
+}
+
+/** A shield sized like an icon font glyph (1em), in chips and in statusIcon alike. */
+function shield(src: string) {
+  // decorative: the chip label or statusIcon's aria-label names it
+  return <Box component="img" src={src} alt="" sx={{ width: '1em', height: '1em' }} />
+}
+
 function findingsStyle(severity: string | null | undefined, findings?: number | null): StatusStyle {
   const label = findings ? `${findings} ${findings === 1 ? 'finding' : 'findings'}` : 'Vulnerable'
-  return { label, color: (severity && COLORS[severity]) || 'default', icon: <PriorityHigh /> }
+  return {
+    label,
+    color: (severity && COLORS[severity]) || 'default',
+    // an unknown severity gets the neutral (grey) shield
+    icon: shield((severity && SHIELDS[severity]) || shieldLow),
+  }
 }
 
 function tooltipFor(style: StatusStyle, severity?: string | null): string {
   return `Dependency audit: ${style.label}${severity ? `, worst severity: ${severity}` : ''}`
 }
 
-const CLEAN: StatusStyle = { label: 'No findings', color: 'default', icon: <VerifiedUserOutlined /> }
+const CLEAN: StatusStyle = { label: 'No findings', color: 'default', icon: shield(shieldOk) }
 
 function render(
   style: StatusStyle,
@@ -57,7 +80,7 @@ interface AuditResultProps {
   noTooltip?: boolean
 }
 
-/** An audit package or finding: the exclamation mark, or Status for error / skipped / not run. */
+/** An audit package or finding: its shield, or Status for error / skipped / not run. */
 export function AuditResult({
   status,
   severity,

@@ -202,8 +202,8 @@ class Settings(BaseSettings):
     # The tested targets by code: the identity in the DB, API paths, frontend routes,
     # `itd dispatch <code>` and alerts. Changing a code starts a new target; the name is free.
     targets: dict[str, Target] = Field(default_factory=dict)
-    # The testrig version is not a setting: it is a locked dependency, read from the installed
-    # package metadata (dispatch.testrig_ref()). An old config key fails loudly here.
+    # The testrig version is not a setting: the workflow always runs testrig master
+    # (dispatch.TESTRIG_REF). An old config key fails loudly here.
     # Optional full testrig config. None means testrig's built-in defaults are used
     # (with --repository overriding the seed); testrig does not merge partial configs.
     # Stored on every run and shown publicly: never put secrets here.

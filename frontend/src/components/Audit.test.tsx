@@ -7,6 +7,12 @@ function chip(label: string): HTMLElement {
   return screen.getByText(label).closest('.MuiChip-root') as HTMLElement
 }
 
+/** The <title> of the shield svg (Vite inlines small svgs as data: URLs, file names are gone). */
+function shieldTitle(container: HTMLElement): string | undefined {
+  const src = decodeURIComponent(container.querySelector('img')?.getAttribute('src') ?? '')
+  return /<title>(.*?)<\/title>/.exec(src)?.[1]
+}
+
 describe('AuditResult', () => {
   it.each([
     ['critical', 'MuiChip-colorError'],
@@ -19,6 +25,25 @@ describe('AuditResult', () => {
 
     expect(chip('Vulnerable')).toHaveClass(color)
     expect(screen.queryByText('Failed')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['critical', 'Critical vulnerability'],
+    ['high', 'High vulnerability'],
+    ['moderate', 'Moderate vulnerability'],
+    ['medium', 'Moderate vulnerability'],
+    ['low', 'Low vulnerability'],
+    [null, 'Low vulnerability'],
+  ])('shows the %s shield, not an exclamation mark', (severity, title) => {
+    const { container } = render(<AuditResult status="failed" severity={severity} iconOnly />)
+
+    expect(shieldTitle(container)).toBe(title)
+  })
+
+  it('shows the ok shield for a clean audit', () => {
+    const { container } = render(<AuditResult status="passed" severity={null} />)
+
+    expect(shieldTitle(container)).toBe('No known vulnerabilities')
   })
 
   it('counts the findings when known', () => {

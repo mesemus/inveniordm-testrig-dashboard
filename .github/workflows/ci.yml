@@ -44,7 +44,7 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.3.3  # no floating major tag exists for v10: pin the release
+      - uses: astral-sh/setup-uv@v10.4.2  # no floating major tag exists for v10: pin the release
       - run: uv sync --locked
       - run: uv run ruff check
       - run: uv run ruff format --check
@@ -83,7 +83,7 @@ jobs:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version-file: frontend/.nvmrc
           cache: npm
@@ -148,8 +148,8 @@ jobs:
                     "branch": "master", "schedule": "0 1 * * *"}}
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.3.3  # no floating major tag exists for v10: pin the release
-      - uses: actions/setup-node@v5
+      - uses: astral-sh/setup-uv@v10.4.2  # no floating major tag exists for v10: pin the release
+      - uses: actions/setup-node@v7
         with:
           node-version-file: frontend/.nvmrc
           cache: npm
@@ -179,7 +179,7 @@ jobs:
         working-directory: frontend
       - name: Upload Playwright artifacts
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-results
           path: |
@@ -193,16 +193,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: azure/setup-helm@v4
+      - uses: azure/setup-helm@v5
         with:
-          version: v4.3.0
-      - uses: astral-sh/setup-uv@v10.3.3  # no floating major tag exists for v10: pin the release
+          version: v4.3.3
+      - uses: astral-sh/setup-uv@v10.4.2  # no floating major tag exists for v10: pin the release
       - run: uv sync --locked
       - run: helm lint charts/invenio-testrig-dashboard
       - name: kubeconform (the deployment, and with every optional resource on)
         run: |
           helm template itd charts/invenio-testrig-dashboard \
-            | docker run --rm -i ghcr.io/yannh/kubeconform:v0.7.0 -strict -summary -kubernetes-version 1.33.0
+            | docker run --rm -i ghcr.io/yannh/kubeconform:v0.8.0 -strict -summary -kubernetes-version 1.33.0
           helm template itd charts/invenio-testrig-dashboard --set backup.enabled=true \
-            | docker run --rm -i ghcr.io/yannh/kubeconform:v0.7.0 -strict -summary -kubernetes-version 1.33.0
+            | docker run --rm -i ghcr.io/yannh/kubeconform:v0.8.0 -strict -summary -kubernetes-version 1.33.0
       - run: uv run pytest tests/test_chart.py

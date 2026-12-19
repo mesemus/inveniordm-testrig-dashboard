@@ -1,9 +1,6 @@
 """Find due targets, create runs, and start them through testrig."""
 
 import copy
-import functools
-import importlib.metadata
-import json
 import logging
 import os
 import re
@@ -48,7 +45,8 @@ TESTRIG_REPOSITORY = "oarepo/invenio-testrig"
 # is downloaded at dispatch time. Still a separate process: the timeout, the process-group kill
 # and the GH_TOKEN-only environment below apply to it.
 TESTRIG_EXECUTABLE = str(Path(sys.executable).with_name("invenio-testrig"))
-TESTRIG_COMMIT_RE = re.compile(r"[0-9a-f]{40}")
+# The GitHub workflow runs testrig master; runs store this name, not a commit.
+TESTRIG_REF = "master"
 # `.invalid` is a reserved TLD (RFC 2606): the address can never belong to a real person.
 GIT_IDENTITY = {
     "GIT_AUTHOR_NAME": "invenio-testrig-dashboard",
@@ -117,33 +115,6 @@ class _ActiveRun(NamedTuple):
     lost_at: datetime
 
 
-class TestrigNotPinned(Exception):
-    """invenio-testrig is installed from something without a commit (e.g. an editable path)."""
-
-
-@functools.cache
-def testrig_ref() -> str:
-    """The commit of the installed testrig.
-
-    The local CLI and the GitHub workflow must run the same testrig, so the version comes from
-    the package metadata (PEP 610 `direct_url.json`) instead of a config key. Cached: it cannot
-    change while the process runs. Tests monkeypatch it with `monkeypatch.setattr`.
-    """
-    try:
-        raw = importlib.metadata.distribution("invenio-testrig").read_text("direct_url.json")
-    except importlib.metadata.PackageNotFoundError:  # pragma: no cover - installed by uv sync
-        raw = None
-    info = json.loads(raw) if raw else {}
-    vcs = info.get("vcs_info")
-    commit = vcs.get("commit_id") if isinstance(vcs, dict) else None
-    if not isinstance(commit, str) or not TESTRIG_COMMIT_RE.fullmatch(commit):
-        raise TestrigNotPinned(
-            "invenio-testrig is not installed from a git commit; pin it in pyproject.toml "
-            "([tool.uv.sources]) and run `uv lock`"
-        )
-    return commit
-
-
 class RunRequestRejected(Exception):
     """A manual run can't be requested: unknown or disabled target, or an active run exists."""
 
@@ -206,7 +177,7 @@ def request_run(
                 status=RunStatus.REQUESTED,
                 trigger=RunTrigger.MANUAL,
                 triggered_by=triggered_by,
-                testrig_ref=testrig_ref(),
+                testrig_ref=TESTRIG_REF,
                 created_at=now,
             )
         )
@@ -330,7 +301,7 @@ def build_testrig_command(
         "--testrig-repository",
         TESTRIG_REPOSITORY,
         "--testrig-branch",
-        testrig_ref(),
+        TESTRIG_REF,
         "--ignore-uv-lock",
     ]
     if _base_config(settings, target) is not None:
@@ -628,7 +599,7 @@ def _create_scheduled_runs(
                     target_id=target_id,
                     status=RunStatus.REQUESTED,
                     trigger=RunTrigger.SCHEDULE,
-                    testrig_ref=testrig_ref(),
+                    testrig_ref=TESTRIG_REF,
                     created_at=now,
                 )
             )

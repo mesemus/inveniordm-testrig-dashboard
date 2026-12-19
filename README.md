@@ -58,10 +58,9 @@ uv run invenio-testrig-dashboard dispatch rdm-master    # run one target (by cod
 attempts are used up (a failed scheduled dispatch is retried at most 3 times per cron fire). Other targets are left alone.
 It's refused (exit 1) for an unknown or disabled target, or when the target already has an active run.
 
-Dispatch calls testrig from the same environment as the dashboard. testrig is a **locked dependency**
-(pinned to a commit in `pyproject.toml`), so there is no download at dispatch time and the version is
-the same as the one the GitHub workflow runs. To upgrade testrig, change the commit in
-`[tool.uv.sources]` and run `uv lock`. To run testrig by hand (the same entry point dispatch uses):
+Dispatch calls testrig from the same environment as the dashboard; the GitHub workflow always runs
+testrig `master`. The dispatch CLI is locked to the master commit in `uv.lock`; `uv lock -P invenio-testrig`
+refreshes it. To run testrig by hand (the same entry point dispatch uses):
 
 ```sh
 uv run invenio-testrig github --help

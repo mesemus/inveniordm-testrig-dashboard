@@ -304,7 +304,7 @@ def ingest_dir(
                     status=RunStatus.QUEUED,
                     trigger=RunTrigger.MANUAL,
                     triggered_by="ingest-dir",
-                    testrig_ref=dispatch_module.testrig_ref(),
+                    testrig_ref=dispatch_module.TESTRIG_REF,
                     created_at=created_at,
                 )
                 session.add(run_row)

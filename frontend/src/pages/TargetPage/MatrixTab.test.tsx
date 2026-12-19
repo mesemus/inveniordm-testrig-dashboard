@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { MatrixOut } from '../../api/hooks'
 import { useMatrix } from '../../api/hooks'
@@ -38,6 +38,10 @@ describe('MatrixTab', () => {
     vi.mocked(useMatrix).mockReturnValue(queryResult(MATRIX))
   })
 
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('renders cells, leaves absent packages empty and sorts the most failures first', () => {
     const { container } = renderMatrix()
 
@@ -49,6 +53,10 @@ describe('MatrixTab', () => {
   })
 
   it('shows the newest run first, with relative dates and the exact date as a tooltip', async () => {
+    // relative to a fixed "now", or the fixture dates drift into "last month"; only Date is faked,
+    // user-event still needs real timers
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-14T12:00:00Z'))
     const user = userEvent.setup()
     renderMatrix()
 
@@ -59,7 +67,7 @@ describe('MatrixTab', () => {
       '/runs/00000000-0000-0000-0000-000000000002',
       '/runs/00000000-0000-0000-0000-000000000001',
     ])
-    expect(runLinks[0]).toHaveTextContent(/ago|yesterday/)
+    expect(runLinks[0]).toHaveTextContent('2 hours ago')
 
     await user.hover(runLinks[0].querySelector('span') as HTMLElement)
     expect(await screen.findByRole('tooltip')).toHaveTextContent('2026-11-14 10:00 UTC')
