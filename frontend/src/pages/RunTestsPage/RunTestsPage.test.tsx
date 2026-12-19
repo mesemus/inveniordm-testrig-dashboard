@@ -48,6 +48,7 @@ const RUN: RunDetail = {
   tests_skipped: 0,
   audit_findings: null,
   audit_severity: null,
+  audit_counts: null,
   progress_total: null,
   progress_done: null,
   progress_failed: null,

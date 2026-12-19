@@ -1,3 +1,4 @@
+from collections import Counter
 from collections.abc import Iterable
 from enum import IntEnum, StrEnum
 
@@ -46,3 +47,8 @@ def worst_severity(severities: Iterable[str | None]) -> str | None:
     """The most severe of the given severities; unknown values rank below "low"."""
     known = [severity for severity in severities if severity]
     return min(known, key=lambda severity: SEVERITY_RANKS.get(severity, 4), default=None)
+
+
+def severity_counts(severities: Iterable[str | None]) -> dict[str, int]:
+    """Findings per severity; "medium" counts as "moderate", a missing severity as "unknown"."""
+    return dict(Counter("moderate" if s == "medium" else s or "unknown" for s in severities))

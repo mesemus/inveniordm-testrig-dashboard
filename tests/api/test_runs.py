@@ -172,6 +172,8 @@ def test_audit_findings_are_counted_apart_from_the_tests(
     ):
         assert run[field] == before[field], field
     assert (run["audit_findings"], run["audit_severity"]) == (3, "high")
+    assert run["audit_counts"] == {"low": 1, "high": 1, "unknown": 1}
+    assert before["audit_counts"] == {}
     audit = next(package for package in run["packages"] if package["package"] == "audit")
     assert (audit["tests_failed"], audit["severity"]) == (3, "high")
     other = next(package for package in run["packages"] if package["package"] != "audit")
@@ -182,6 +184,12 @@ def test_audit_findings_are_counted_apart_from_the_tests(
         str(vulnerable.uid): 3,
         str(clean.uid): 0,
     }
+    assert {item["uid"]: item["audit_counts"] for item in listed} == {
+        str(vulnerable.uid): {"low": 1, "high": 1, "unknown": 1},
+        str(clean.uid): {},
+    }
+    (target,) = client.get("/api/targets").json()
+    assert target["latest_completed_run"]["audit_counts"] == {"low": 1, "high": 1, "unknown": 1}
     matrix = client.get("/api/targets/master/matrix").json()
     audit_row = next(row for row in matrix["packages"] if row["package"] == "audit")
     assert audit_row["severities"] == [None, "high"]

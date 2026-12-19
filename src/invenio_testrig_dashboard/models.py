@@ -23,7 +23,7 @@ from sqlalchemy import (
     func,
 )
 from sqlalchemy import Enum as SAEnum
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from .status import PackageStatus, RunStatus, RunTrigger
@@ -108,6 +108,8 @@ class Run(Base):
     # test counts above. NULL = no audit in this run; audit_severity = the worst finding's.
     audit_findings: Mapped[int | None] = mapped_column(Integer)
     audit_severity: Mapped[str | None] = mapped_column(Text)
+    # The findings per severity, e.g. {"high": 1, "moderate": 4}; NULL = no audit in this run.
+    audit_counts: Mapped[dict[str, int] | None] = mapped_column(JSONB)
     # Live progress while the run is running, read from GitHub's job list. Kept after
     # the run ends; the UI shows it only for a running run. progress_at NULL = never read.
     progress_total: Mapped[int | None] = mapped_column(Integer)

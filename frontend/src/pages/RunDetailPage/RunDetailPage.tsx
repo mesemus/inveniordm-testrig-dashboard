@@ -196,7 +196,12 @@ function RunDetailContent({ uid }: { uid: string }) {
         status={
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
             <Status status={run.status} failing={run.tests_failed} size="medium" />
-            <RunAudit findings={run.audit_findings} severity={run.audit_severity} size="medium" />
+            <RunAudit
+              findings={run.audit_findings}
+              severity={run.audit_severity}
+              counts={run.audit_counts}
+              size="medium"
+            />
           </Stack>
         }
         actions={

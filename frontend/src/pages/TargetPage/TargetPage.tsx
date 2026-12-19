@@ -58,7 +58,12 @@ const columns: GridColDef<RunListItem>[] = [
       return (
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
           <Status status={params.row.status} failing={params.row.tests_failed} />
-          <RunAudit findings={params.row.audit_findings} severity={params.row.audit_severity} iconOnly />
+          <RunAudit
+            findings={params.row.audit_findings}
+            severity={params.row.audit_severity}
+            counts={params.row.audit_counts}
+            iconOnly
+          />
           {summary && (
             <Typography variant="caption" color="text.secondary">
               {summary}

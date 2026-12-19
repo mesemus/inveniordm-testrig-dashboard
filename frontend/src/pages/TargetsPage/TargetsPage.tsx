@@ -52,7 +52,12 @@ function LatestRun({ target }: { target: TargetOut }) {
       {latest.status !== 'completed' && (
         <>
           <Status status={latest.status} failing={latest.tests_failed} iconOnly />
-          <RunAudit findings={latest.audit_findings} severity={latest.audit_severity} iconOnly />
+          <RunAudit
+            findings={latest.audit_findings}
+            severity={latest.audit_severity}
+            counts={latest.audit_counts}
+            iconOnly
+          />
         </>
       )}
       <span>{LATEST_LABELS[latest.status] ?? statusLabel(latest.status)}</span>
@@ -99,17 +104,23 @@ const columns: GridColDef<TargetOut>[] = [
     width: 150,
     renderCell: ({ row }) =>
       row.latest_completed_run ? (
-        <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', height: '100%' }}>
-          <Status status="completed" failing={row.latest_completed_run.tests_failed} />
-          <RunAudit
-            findings={row.latest_completed_run.audit_findings}
-            severity={row.latest_completed_run.audit_severity}
-            iconOnly
-          />
-        </Stack>
+        <Status status="completed" failing={row.latest_completed_run.tests_failed} />
       ) : (
         DASH
       ),
+  },
+  {
+    field: 'audit',
+    headerName: 'Audit',
+    width: 130,
+    renderCell: ({ row }) => {
+      const run = row.latest_completed_run
+      return run ? (
+        <RunAudit findings={run.audit_findings} severity={run.audit_severity} counts={run.audit_counts} />
+      ) : (
+        DASH
+      )
+    },
   },
   {
     field: 'tests',

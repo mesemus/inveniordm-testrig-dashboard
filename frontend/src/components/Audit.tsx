@@ -99,18 +99,33 @@ export function AuditResult({
   return <Status status={status} size={size} iconOnly={iconOnly} noTooltip={noTooltip} />
 }
 
+// The order of the per-severity breakdown; the backend counts "medium" as "moderate".
+const LEVELS = ['critical', 'high', 'moderate', 'low', 'unknown']
+
 interface RunAuditProps {
   findings: number | null | undefined
   severity: string | null | undefined
+  /** The findings per severity, e.g. {high: 1, moderate: 4}; labels the pill "1 high". */
+  counts?: Record<string, number> | null
   size?: 'small' | 'medium'
   iconOnly?: boolean
 }
 
 /** A run's audit findings next to its test status; nothing without findings. */
-export function RunAudit({ findings, severity, size = 'small', iconOnly = false }: RunAuditProps) {
+export function RunAudit({ findings, severity, counts, size = 'small', iconOnly = false }: RunAuditProps) {
   if (!findings) {
     return null
   }
   const style = findingsStyle(severity, findings)
-  return render(style, tooltipFor(style, severity), size, iconOnly, false)
+  if (!counts) {
+    return render(style, tooltipFor(style, severity), size, iconOnly, false)
+  }
+  const worst = LEVELS.find((level) => counts[level])
+  const breakdown = LEVELS.filter((level) => counts[level])
+    .map((level) => `${counts[level]} ${level}`)
+    .join(', ')
+  if (worst) {
+    style.label = `${counts[worst]} ${worst}`
+  }
+  return render(style, `Dependency audit: ${breakdown} (${findings} total)`, size, iconOnly, false)
 }

@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
 import { AuditResult, RunAudit } from './Audit'
@@ -71,6 +72,23 @@ describe('RunAudit', () => {
     render(<RunAudit findings={3} severity="moderate" />)
 
     expect(chip('3 findings')).toHaveClass('MuiChip-colorWarning')
+  })
+
+  it('labels the pill with the worst level and lists every level in the tooltip', async () => {
+    const user = userEvent.setup()
+    render(
+      <RunAudit
+        findings={30}
+        severity="high"
+        counts={{ low: 5, high: 1, moderate: 20, unknown: 4 }}
+      />,
+    )
+
+    expect(chip('1 high')).toHaveClass('MuiChip-colorError')
+    await user.hover(screen.getByText('1 high'))
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Dependency audit: 1 high, 20 moderate, 5 low, 4 unknown (30 total)',
+    )
   })
 
   it.each([0, null])('renders nothing for %s findings', (findings) => {

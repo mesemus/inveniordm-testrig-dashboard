@@ -593,6 +593,10 @@ export interface components {
             audit_findings: number | null;
             /** Audit Severity */
             audit_severity: string | null;
+            /** Audit Counts */
+            audit_counts: {
+                [key: string]: number;
+            } | null;
             /** Progress Total */
             progress_total: number | null;
             /** Progress Done */
@@ -638,6 +642,10 @@ export interface components {
             audit_findings: number | null;
             /** Audit Severity */
             audit_severity: string | null;
+            /** Audit Counts */
+            audit_counts: {
+                [key: string]: number;
+            } | null;
             /** Error */
             error: string | null;
             /** Progress Total */
@@ -679,6 +687,10 @@ export interface components {
             audit_findings: number | null;
             /** Audit Severity */
             audit_severity: string | null;
+            /** Audit Counts */
+            audit_counts: {
+                [key: string]: number;
+            } | null;
             /** Progress Total */
             progress_total: number | null;
             /** Progress Done */

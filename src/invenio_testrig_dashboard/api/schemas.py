@@ -36,6 +36,7 @@ class RunSummary(BaseModel):
     packages_failed: int | None
     audit_findings: int | None
     audit_severity: str | None
+    audit_counts: dict[str, int] | None
     progress_total: int | None
     progress_done: int | None
     progress_failed: list[str] | None
@@ -70,6 +71,7 @@ class RunListItem(BaseModel):
     packages_failed: int | None
     audit_findings: int | None
     audit_severity: str | None
+    audit_counts: dict[str, int] | None
     error: str | None
     progress_total: int | None
     progress_done: int | None
@@ -166,6 +168,7 @@ class RunDetail(BaseModel):
     tests_skipped: int | None
     audit_findings: int | None
     audit_severity: str | None
+    audit_counts: dict[str, int] | None
     progress_total: int | None
     progress_done: int | None
     progress_failed: list[str] | None

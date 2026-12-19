@@ -92,6 +92,7 @@ def run_detail(uid: uuid.UUID, session: SessionDep) -> RunDetail:
         tests_skipped=run.tests_skipped,
         audit_findings=run.audit_findings,
         audit_severity=run.audit_severity,
+        audit_counts=run.audit_counts,
         progress_total=run.progress_total,
         progress_done=run.progress_done,
         progress_failed=run.progress_failed,

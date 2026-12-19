@@ -31,7 +31,15 @@ from .models import PackageResult, Run, TestCase, TestResult, case_key
 from .parsing import InvalidResults, ParsedRun, parse_run_dir
 from .runs import RunRef, is_run_name, mark_infra_error, short_error
 from .settings import Settings
-from .status import AUDIT_PACKAGE, FAILING, PackageStatus, RunStatus, TestStatus, worst_severity
+from .status import (
+    AUDIT_PACKAGE,
+    FAILING,
+    PackageStatus,
+    RunStatus,
+    TestStatus,
+    severity_counts,
+    worst_severity,
+)
 from .storage import run_prefix, upload_dir
 
 # Planner statistics for the tables a run bulk-loads (an allowed text() exception: a fixed
@@ -273,6 +281,11 @@ def _write_rows(session: Session, run_id: int, parsed: ParsedRun) -> _Summary:
             ),
             audit_severity=(
                 worst_severity(case.severity for case in audit.cases) if audit else None
+            ),
+            audit_counts=(
+                severity_counts(case.severity for case in audit.cases if case.status in FAILING)
+                if audit
+                else None
             ),
         )
     )

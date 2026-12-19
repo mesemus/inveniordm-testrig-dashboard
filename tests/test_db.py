@@ -417,10 +417,13 @@ def test_migration_0010_takes_the_audit_out_of_the_run_counts(engine):
 
             assert tuple(counts()) == (1, 1, 10, 1, 1)
             audit = connection.execute(
-                text("SELECT audit_findings, audit_severity FROM run WHERE id = :run"),
+                text(
+                    "SELECT audit_findings, audit_severity, audit_counts FROM run WHERE id = :run"
+                ),
                 {"run": run_id},
             ).one()
-            assert tuple(audit) == (3, "moderate")
+            # audit_counts: filled by 0011 from the same findings
+            assert tuple(audit) == (3, "moderate", {"low": 1, "moderate": 1, "unknown": 1})
             severities = dict(
                 connection.execute(
                     text("SELECT package, severity FROM package_result WHERE run_id = :run"),

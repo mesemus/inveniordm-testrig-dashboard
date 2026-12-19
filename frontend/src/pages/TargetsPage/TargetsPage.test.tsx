@@ -30,6 +30,7 @@ function summary(overrides: Partial<RunSummary> = {}): RunSummary {
     packages_failed: 1,
     audit_findings: null,
     audit_severity: null,
+    audit_counts: null,
     progress_total: null,
     progress_done: null,
     progress_failed: null,
@@ -129,8 +130,8 @@ describe('TargetsPage', () => {
       </MemoryRouter>,
     )
 
-    // Result, Tests and Latest run: all empty (the History cell has its own dash).
-    expect(within(screen.getByTestId('grid-row-1')).getAllByText('—')).toHaveLength(3)
+    // Result, Audit, Failed tests and Latest run: all empty (the History cell has its own dash).
+    expect(within(screen.getByTestId('grid-row-1')).getAllByText('—')).toHaveLength(4)
   })
 
   it('navigates to the target page from the name link', async () => {
