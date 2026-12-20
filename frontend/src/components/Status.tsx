@@ -28,6 +28,8 @@ export interface StatusProps {
   failing?: number | null
   /** Matrices render hundreds of icons; use the parent's native `title` instead of a Tooltip. */
   noTooltip?: boolean
+  /** Overrides the default tooltip. */
+  tooltip?: string
 }
 
 const TOOLTIPS: Partial<Record<StatusValue, string>> = {
@@ -112,9 +114,9 @@ export function statusLabel(status: StatusValue): string {
 }
 
 /** The semaphore used everywhere. Colour is never the only signal: an icon and a label too. */
-export function Status({ status, size = 'small', iconOnly = false, failing, noTooltip = false }: StatusProps) {
+export function Status({ status, size = 'small', iconOnly = false, failing, noTooltip = false, tooltip: title }: StatusProps) {
   const style = styleFor(status, failing)
-  const tooltip = TOOLTIPS[status] ?? style.label
+  const tooltip = title ?? TOOLTIPS[status] ?? style.label
 
   if (iconOnly) {
     return statusIcon(style, size, tooltip, !noTooltip)

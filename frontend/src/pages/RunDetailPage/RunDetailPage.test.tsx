@@ -319,6 +319,30 @@ describe('RunDetailPage', () => {
     )
   })
 
+  it('pins an audit with findings or an error first and keeps a clean audit last', () => {
+    const rows = (auditStatus: PackageOut['status']) => [
+      packageRow({ package: 'audit', status: auditStatus }),
+      packageRow({ package: 'repo' }),
+      packageRow({ package: 'b-pkg', status: 'failed' }),
+      packageRow({ package: 'a-pkg' }),
+    ]
+    const order = () =>
+      [0, 1, 2, 3].map(
+        (i) => within(screen.getByTestId(`grid-row-${i}`)).getByText(/pkg|repo|audit/).textContent,
+      )
+
+    for (const status of ['failed', 'error'] as const) {
+      vi.mocked(useRun).mockReturnValue(queryResult(runDetail({ packages: rows(status) })))
+      const { unmount } = renderRoute(<RunDetailPage />, { route: `/runs/${UID}`, path: '/runs/:uid' })
+      expect(order()).toEqual(['audit', 'b-pkg', 'a-pkg', 'repo'])
+      unmount()
+    }
+
+    vi.mocked(useRun).mockReturnValue(queryResult(runDetail({ packages: rows('passed') })))
+    renderRoute(<RunDetailPage />, { route: `/runs/${UID}`, path: '/runs/:uid' })
+    expect(order()).toEqual(['b-pkg', 'a-pkg', 'repo', 'audit'])
+  })
+
   it('polls and counts down while the run is active', () => {
     vi.mocked(useRun).mockReturnValue(
       queryResult(runDetail({ status: 'queued' }), { dataUpdatedAt: Date.now() }),

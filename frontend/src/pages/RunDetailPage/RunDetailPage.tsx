@@ -43,8 +43,9 @@ function testsHref(uid: string, packageName?: string): string {
   return `/runs/${encodeURIComponent(uid)}/tests?${params.toString()}`
 }
 
-// Failing packages lead the table; everything else is alphabetical. 'repo' and then the audit
-// (not a test, so its findings don't count as failures) are always last.
+// An audit with findings or an error leads the table, then failing packages; everything else
+// is alphabetical. 'repo' and then any other audit (not a test, so its findings don't count as
+// failures) are always last.
 const PACKAGE_STATUS_ORDER: Record<PackageStatus, number> = {
   failed: 0,
   error: 1,
@@ -58,10 +59,11 @@ function sortPackages(packages: PackageOut[]): PackageOut[] {
     (pkg) => pkg.package !== AUDIT_PACKAGE && (pkg.status === 'failed' || pkg.status === 'error'),
   )
   return [...packages].sort((a, b) => {
-    const aAudit = a.package === AUDIT_PACKAGE
-    const bAudit = b.package === AUDIT_PACKAGE
-    if (aAudit !== bAudit) {
-      return aAudit ? 1 : -1
+    const auditRank = (pkg: PackageOut) =>
+      pkg.package !== AUDIT_PACKAGE ? 0 : pkg.status === 'failed' || pkg.status === 'error' ? -1 : 1
+    const byAudit = auditRank(a) - auditRank(b)
+    if (byAudit !== 0) {
+      return byAudit
     }
     const aRepo = a.package === 'repo'
     const bRepo = b.package === 'repo'

@@ -99,15 +99,21 @@ const columns: GridColDef<TargetOut>[] = [
     ),
   },
   {
-    field: 'result',
-    headerName: 'Result',
+    field: 'tests',
+    headerName: 'Tests',
     width: 150,
-    renderCell: ({ row }) =>
-      row.latest_completed_run ? (
-        <Status status="completed" failing={row.latest_completed_run.tests_failed} />
+    renderCell: ({ row }) => {
+      const run = row.latest_completed_run
+      return run ? (
+        <Status
+          status="completed"
+          failing={run.tests_failed}
+          tooltip={run.tests_total != null ? `${run.tests_failed ?? 0} of ${run.tests_total} tests failed` : undefined}
+        />
       ) : (
         DASH
-      ),
+      )
+    },
   },
   {
     field: 'audit',
@@ -119,25 +125,6 @@ const columns: GridColDef<TargetOut>[] = [
         <RunAudit findings={run.audit_findings} severity={run.audit_severity} counts={run.audit_counts} />
       ) : (
         DASH
-      )
-    },
-  },
-  {
-    field: 'tests',
-    headerName: 'Failed tests',
-    width: 120,
-    align: 'right',
-    headerAlign: 'right',
-    renderCell: ({ row }) => {
-      const run = row.latest_completed_run
-      const total = run?.tests_total
-      return (
-        <span
-          style={{ fontVariantNumeric: 'tabular-nums' }}
-          title={total != null ? `${run?.tests_failed ?? 0} of ${total} tests failed` : undefined}
-        >
-          {run?.tests_failed ?? DASH}
-        </span>
       )
     },
   },

@@ -98,17 +98,17 @@ describe('TargetsPage', () => {
     expect(screen.getByText('oarepo/seed @ master')).toBeInTheDocument()
   })
 
-  it('shows the last completed run in Result while Latest run says Queued', () => {
+  it('shows the last completed run in Tests while Latest run says Queued', async () => {
+    const user = userEvent.setup()
     render(
       <MemoryRouter>
         <TargetsPage />
       </MemoryRouter>,
     )
 
-    expect(screen.getByText('7 failing')).toBeInTheDocument()
-    // Failed tests: the failures, the total only in the tooltip
-    expect(screen.getByText('7')).toHaveAttribute('title', '7 of 120 tests failed')
-    expect(screen.queryByText('120')).not.toBeInTheDocument()
+    // The total is only in the pill's tooltip
+    await user.hover(screen.getByText('7 failing'))
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('7 of 120 tests failed')
     expect(screen.getByText('Queued')).toBeInTheDocument()
     expect(screen.queryByText(/last completed/)).not.toBeInTheDocument()
   })
@@ -130,8 +130,8 @@ describe('TargetsPage', () => {
       </MemoryRouter>,
     )
 
-    // Result, Audit, Failed tests and Latest run: all empty (the History cell has its own dash).
-    expect(within(screen.getByTestId('grid-row-1')).getAllByText('—')).toHaveLength(4)
+    // Tests, Audit and Latest run: all empty (the History cell has its own dash).
+    expect(within(screen.getByTestId('grid-row-1')).getAllByText('—')).toHaveLength(3)
   })
 
   it('navigates to the target page from the name link', async () => {
