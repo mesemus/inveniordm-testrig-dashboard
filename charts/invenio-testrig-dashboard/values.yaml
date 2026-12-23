@@ -11,7 +11,7 @@ image:
   repository: cerit.io/simekmiroslav/invenio-testrig-dashboard
   # The release = pyproject.toml's version (`make bump-version` keeps this, Chart.yaml's
   # appVersion and pyproject.toml equal; tests/test_chart.py checks it). `make image` pushes it.
-  tag: "0.13.1"
+  tag: "0.13.2"
   pullPolicy: IfNotPresent
 
 # Pull secrets for a private registry (a list of {name: ...}). CERIT's Harbor needs none.
@@ -42,6 +42,13 @@ config:
       runner_repository: mesemus/itd-runner
       branch: master
       schedule: "0 1 * * *"
+      # E2E: the whole suite with the UI tests; accessibility violations are only warnings.
+      # testrig needs the invenio-e2e scripts of simplify-tests, which are not in its main yet.
+      testrig_args:
+        - "--e2e"
+        - "oarepo/invenio-e2e@simplify-tests"
+        - "--e2e-ui"
+        - "--e2e-a11y-warnings"
     # The same master seed, but pinned: tests the released versions locked in the seed's
     # uv.lock instead of the packages' development branches.
     rdm-master-released:
@@ -50,7 +57,15 @@ config:
       runner_repository: mesemus/itd-runner
       branch: master
       schedule: "0 3 * * *"
-      testrig_args: ["--patch-mode", "pinned"]
+      # E2E: the whole suite with the UI tests; accessibility violations are only warnings.
+      # testrig needs the invenio-e2e scripts of simplify-tests, which are not in its main yet.
+      testrig_args:
+        - "--patch-mode"
+        - "pinned"
+        - "--e2e"
+        - "oarepo/invenio-e2e@simplify-tests"
+        - "--e2e-ui"
+        - "--e2e-a11y-warnings"
     rdm-14.0:
       name: RDM v14.0
       seed_repository: oarepo/inveniordm-reference-repo
@@ -58,7 +73,15 @@ config:
       branch: "v14.0"
       schedule: "0 2 * * *"
       # Extra `invenio-testrig github` options (see `invenio-testrig github --help`).
-      testrig_args: ["--patch-mode", "pinned"]
+      # E2E: the whole suite with the UI tests; accessibility violations are only warnings.
+      # testrig needs the invenio-e2e scripts of simplify-tests, which are not in its main yet.
+      testrig_args:
+        - "--patch-mode"
+        - "pinned"
+        - "--e2e"
+        - "oarepo/invenio-e2e@simplify-tests"
+        - "--e2e-ui"
+        - "--e2e-a11y-warnings"
     # CESNET Invenio 14.0 (oarepo-* and ccmm-* packages, based on InvenioRDM 14.0).
     oarepo-14.0:
       name: CESNET v14.0
@@ -66,7 +89,13 @@ config:
       runner_repository: mesemus/itd-runner
       branch: v14.0
       schedule: "0 0 * * *"
-      testrig_args: ["--patch-mode", "pinned"]
+      testrig_args:
+        - "--patch-mode"
+        - "pinned"
+        - "--e2e"
+        - "oarepo/invenio-e2e@simplify-tests"
+        - "--e2e-ui"
+        - "--e2e-a11y-warnings"
       # This target's own testrig config (replaces the global one). seed_repository.git is set
       # by dispatch from seed_repository@branch. Shown on every run: never put secrets here.
       testrig_config:
@@ -103,7 +132,13 @@ config:
       runner_repository: mesemus/itd-runner
       branch: v14.0-development
       schedule: "0 4 * * *"
-      testrig_args: ["--patch-mode", "pinned"]
+      testrig_args:
+        - "--patch-mode"
+        - "pinned"
+        - "--e2e"
+        - "oarepo/invenio-e2e@simplify-tests"
+        - "--e2e-ui"
+        - "--e2e-a11y-warnings"
       # This target's own testrig config (replaces the global one). seed_repository.git is set
       # by dispatch from seed_repository@branch. Shown on every run: never put secrets here.
       testrig_config:
@@ -140,6 +175,11 @@ config:
       runner_repository: mesemus/itd-runner
       branch: main
       schedule: "0 4 * * *"
+      testrig_args:
+        - "--e2e"
+        - "oarepo/invenio-e2e@simplify-tests"
+        - "--e2e-ui"
+        - "--e2e-a11y-warnings"
       # This target's own testrig config (replaces the global one). seed_repository.git is set
       # by dispatch from seed_repository@branch. Shown on every run: never put secrets here.
       testrig_config:
@@ -175,7 +215,13 @@ config:
       runner_repository: mesemus/itd-runner
       branch: main
       schedule: "0 5 * * *"
-      testrig_args: ["--patch-mode", "pinned"]
+      testrig_args:
+        - "--patch-mode"
+        - "pinned"
+        - "--e2e"
+        - "oarepo/invenio-e2e@simplify-tests"
+        - "--e2e-ui"
+        - "--e2e-a11y-warnings"
       # This target's own testrig config (replaces the global one). seed_repository.git is set
       # by dispatch from seed_repository@branch. Shown on every run: never put secrets here.
       testrig_config:

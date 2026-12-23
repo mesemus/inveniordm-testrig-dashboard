@@ -295,7 +295,7 @@ wheels = [
 [[package]]
 name = "invenio-testrig"
 version = "0.1.0"
-source = { git = "https://github.com/oarepo/invenio-testrig?branch=master#f1a228e4cf73e86286ff9917a70fa6de5c33e143" }
+source = { git = "https://github.com/oarepo/invenio-testrig?branch=master#31e4f078fbee131b57253319f8a65af3120eeb1b" }
 dependencies = [
     { name = "black" },
     { name = "click" },
@@ -312,7 +312,7 @@ dependencies = [
 
 [[package]]
 name = "invenio-testrig-dashboard"
-version = "0.13.1"
+version = "0.13.2"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
