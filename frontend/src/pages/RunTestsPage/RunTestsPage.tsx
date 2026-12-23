@@ -117,6 +117,7 @@ function RunTestDrawer({
   const selectedPackage = data ? packages.find((item) => item.package === data.package) : undefined
   const junitUrl = safeApiUrl(selectedPackage?.artifacts.junit)
   const logUrl = safeApiUrl(selectedPackage?.artifacts.log)
+  const playwrightUrl = safeApiUrl(selectedPackage?.artifacts.playwright_report)
   const historyHref = data
     ? `/test-cases/${data.test_case_id}?${new URLSearchParams({ target }).toString()}`
     : '#'
@@ -168,6 +169,11 @@ function RunTestDrawer({
               {data.message || '(no message)'}
             </Box>
             <Stack direction="row" spacing={2} sx={{ mt: 2 }}>
+              {playwrightUrl && (
+                <MuiLink href={playwrightUrl} target="_blank" rel="noopener noreferrer">
+                  Playwright report
+                </MuiLink>
+              )}
               {logUrl && (
                 <MuiLink href={logUrl} target="_blank" rel="noopener noreferrer">
                   Log

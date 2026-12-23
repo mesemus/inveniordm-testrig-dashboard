@@ -118,3 +118,20 @@ def test_presigned_url_uses_the_public_endpoint(api_settings, ingest_fixture):
     location = response.headers["location"]
     assert "public.example:9000" in location
     assert "localhost:29000" not in location
+
+
+def test_public_bucket_links_are_not_presigned(api_settings, ingest_fixture):
+    run = ingest_fixture("real-2026-11-13", "master", BASE)
+    public = api_settings.model_copy(
+        update={"s3_public_bucket_url": "https://public.example/tenant:bucket"}
+    )
+
+    with TestClient(create_app(public), raise_server_exceptions=False) as client:
+        response = client.get(f"/api/runs/{run.uid}/artifacts/{JUNIT}", follow_redirects=False)
+        missing = client.get(f"/api/runs/{run.uid}/artifacts/nope", follow_redirects=False)
+
+    assert response.status_code == 307
+    assert response.headers["location"] == (
+        f"https://public.example/tenant:bucket/runs/2026/11/13/{run.uid}/{JUNIT}"
+    )
+    assert missing.status_code == 404

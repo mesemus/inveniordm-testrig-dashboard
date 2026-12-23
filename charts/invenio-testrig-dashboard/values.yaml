@@ -11,7 +11,7 @@ image:
   repository: cerit.io/simekmiroslav/invenio-testrig-dashboard
   # The release = pyproject.toml's version (`make bump-version` keeps this, Chart.yaml's
   # appVersion and pyproject.toml equal; tests/test_chart.py checks it). `make image` pushes it.
-  tag: "0.13.2"
+  tag: "0.13.3"
   pullPolicy: IfNotPresent
 
 # Pull secrets for a private registry (a list of {name: ...}). CERIT's Harbor needs none.
@@ -258,13 +258,16 @@ config:
   public_url: https://itd.mireksimek.name
   s3_bucket: invenio-testrig-dashboard
   # Postgres backups: their own bucket (private, versioned), the same keys.
-  # Never s3_bucket: that one presigns links for browsers (the app refuses the same name).
+  # Never s3_bucket: anyone can read that one (the app refuses the same name).
   s3_backup_bucket: invenio-testrig-dashboard-db-backup
   # The backup command deletes its dumps older than this after a successful upload.
   backup_retention_days: 30
   # CESNET S3: already a different origin than public_url, and reachable by browsers,
   # so no s3_public_endpoint_url.
   s3_endpoint_url: https://s3.cl4.du.cesnet.cz
+  # Anyone can read runs/* in s3_bucket (devops.md §9 "S3"), so that the HTML reports can load their
+  # videos and traces. Anonymous requests must name the Ceph tenant: <tenant>:<bucket>.
+  s3_public_bucket_url: "https://s3.cl4.du.cesnet.cz/32e8087b_6cd9_4cd6_95a4_8fce18348178:invenio-testrig-dashboard"
   s3_region: us-east-1
   lost_after_hours: 6
 

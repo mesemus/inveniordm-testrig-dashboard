@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Invenio Testrig Dashboard API",
-    "version": "0.13.2"
+    "version": "0.13.3"
   },
   "paths": {
     "/api/health": {
@@ -886,7 +886,7 @@
           "artifacts"
         ],
         "summary": "Get Artifact",
-        "description": "Redirect to a short-lived presigned URL; nothing large flows through the API.",
+        "description": "Redirect to S3 (nothing large flows through the API).\n\nTo the plain URL of a public bucket, or else to a short-lived presigned URL.",
         "operationId": "get_artifact_api_runs__uid__artifacts__path__get",
         "parameters": [
           {

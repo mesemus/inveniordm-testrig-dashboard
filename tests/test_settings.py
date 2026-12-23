@@ -406,6 +406,17 @@ def test_s3_public_endpoint_must_be_http(tmp_path, monkeypatch, value):
         load(tmp_path, monkeypatch, BASE_CONFIG | {"s3_public_endpoint_url": value})
 
 
+def test_s3_public_bucket_url_must_be_a_different_origin(tmp_path, monkeypatch):
+    config = BASE_CONFIG | {"public_url": "https://dash.example"}
+    url = "https://s3.example/tenant:bucket"
+
+    settings = load(tmp_path, monkeypatch, config | {"s3_public_bucket_url": f"{url}/"})
+    assert settings.s3_public_bucket_url == url
+
+    with pytest.raises(ValidationError, match="s3_public_bucket_url must be a different origin"):
+        load(tmp_path, monkeypatch, config | {"s3_public_bucket_url": "https://dash.example/s3"})
+
+
 def test_presigning_endpoint_falls_back_to_s3_endpoint_url_for_the_check(tmp_path, monkeypatch):
     config = BASE_CONFIG | {
         "public_url": "https://dash.example",

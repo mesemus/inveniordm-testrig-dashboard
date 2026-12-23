@@ -316,14 +316,17 @@ Endpoint `https://s3.cl4.du.cesnet.cz`, path-style addressing, region `us-east-1
 
 | | `invenio-testrig-dashboard` (artifacts) | `invenio-testrig-dashboard-db-backup` (dumps) |
 |---|---|---|
-| Access | private; owner-only ACL, no bucket policy | the same |
-| Public access block | all four settings on | the same |
-| How data leaves | 15-minute presigned GET links handed out by the API (its own origin, separate from the dashboard) | never presigned |
+| Access | anyone can read `runs/*` (bucket policy, `s3:GetObject` only: no listing, no writing); owner-only ACL | private; owner-only ACL, no bucket policy |
+| Public access block | only the two ACL settings on (the other two would block the policy) | all four settings on |
+| How data leaves | public URLs the API redirects to (`s3_public_bucket_url`; its own origin, separate from the dashboard) | never presigned |
 | Versioning | off (artifacts are reproducible) | **Object Lock, COMPLIANCE, 30 days**: no key, not even the owner's, can delete a dump version for 30 days |
 | Lifecycle | abort incomplete multipart uploads after 7 days | the same, plus noncurrent versions expire 30 days after the backup's prune, and orphaned delete markers are removed |
 | CORS | none (the UI navigates to a redirect, it never fetches S3) | none |
 
-- The keys belong to a Ceph *tenant* user, so an anonymous request can't even address these buckets (404).
+- The keys belong to a Ceph *tenant* user, so an anonymous request must name the tenant: `/<tenant>:<bucket>/<key>`
+  (404 without it). The tenant is the part before `$` in the bucket owner's ID.
+- **The artifacts are public since 2026-12-23**, so that the HTML reports can load their videos and traces. The login
+  doesn't protect them: whoever has a link can open it, and it doesn't expire. Never store secrets under `runs/`.
 - **Open item:** the pods hold the owner keys, which also reach the unrelated `testrepo` bucket. A leaked key can
   delete artifacts, hide dumps (but not destroy them) and change bucket settings. The fix is a separate S3 identity
   for the app with object read/write only, requested from CESNET. The web pod would then only need read access.

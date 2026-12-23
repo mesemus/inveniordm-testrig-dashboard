@@ -221,6 +221,10 @@ class Settings(BaseSettings):
     # What the *browser* can reach. Defaults to s3_endpoint_url; the host is part of the
     # presigned URL's signature, so it can't be rewritten after signing.
     s3_public_endpoint_url: str | None = None
+    # The browser's URL of the artifacts bucket when anyone may read its objects. Artifact links
+    # are then plain URLs, so an HTML report can load the files next to it (a presigned URL covers
+    # one file only). None: presigned links.
+    s3_public_bucket_url: str | None = None
     s3_region: str = "us-east-1"
     # Postgres backups: their own bucket, the same credentials. Only `backup` needs it.
     # Never the artifacts bucket: that one hands out presigned links to browsers.
@@ -253,9 +257,9 @@ class Settings(BaseSettings):
             raise ValueError("must be an http(s) URL")
         return value.rstrip("/")
 
-    @field_validator("s3_public_endpoint_url")
+    @field_validator("s3_public_endpoint_url", "s3_public_bucket_url")
     @classmethod
-    def _s3_public_endpoint(cls, value: str | None) -> str | None:
+    def _s3_public_url(cls, value: str | None) -> str | None:
         if value is None:
             return None
         parsed = urlparse(value)
@@ -273,6 +277,10 @@ class Settings(BaseSettings):
         # dashboard's origin (where they could reach the session cookie).
         # The effective presigning endpoint is s3_public_endpoint_url, else s3_endpoint_url.
         presign_url = self.s3_public_endpoint_url or self.s3_endpoint_url
+        if self.s3_public_bucket_url is not None and _origin(self.s3_public_bucket_url) == _origin(
+            self.public_url
+        ):
+            raise ValueError("s3_public_bucket_url must be a different origin than public_url")
         if presign_url is None:
             return self
         if _origin(presign_url) == _origin(self.public_url):

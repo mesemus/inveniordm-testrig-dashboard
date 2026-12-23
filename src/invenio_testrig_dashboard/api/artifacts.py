@@ -1,4 +1,4 @@
-"""Artifact listing (expected files) and the presigned-URL redirect."""
+"""Artifact listing (expected files) and the redirect to S3."""
 
 import logging
 import uuid
@@ -73,7 +73,10 @@ def get_artifact(
     s3: S3Dep,
     s3_presign: S3PresignDep,
 ) -> RedirectResponse:
-    """Redirect to a short-lived presigned URL; nothing large flows through the API."""
+    """Redirect to S3 (nothing large flows through the API).
+
+    To the plain URL of a public bucket, or else to a short-lived presigned URL.
+    """
     run = run_or_404(session, uid)
     _check_path(path)
 
@@ -86,6 +89,10 @@ def get_artifact(
             raise HTTPException(404, "artifact removed (retention)") from exc
         raise
 
+    if settings.s3_public_bucket_url is not None:
+        return RedirectResponse(
+            f"{settings.s3_public_bucket_url}/{quote(key, safe='/')}", status_code=307
+        )
     url = s3_presign.generate_presigned_url(
         "get_object",
         Params={"Bucket": settings.s3_bucket, "Key": key},

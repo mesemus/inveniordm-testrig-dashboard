@@ -76,6 +76,11 @@ s3_endpoint_url: http://localhost:29000
 # include HTML/SVG files from testrig reports. The settings are rejected otherwise.
 # s3_public_endpoint_url: http://localhost:29000
 
+# The browser's URL of s3_bucket, if anyone may read its objects. Artifact links are then plain
+# URLs instead of presigned ones, so HTML reports can load the files next to them (e.g. the
+# videos of a Playwright report). The same different-origin rule applies.
+# s3_public_bucket_url: https://s3.example.org/invenio-testrig-dashboard
+
 # S3 region (RustFS ignores it, boto3 still needs one).
 s3_region: us-east-1
 

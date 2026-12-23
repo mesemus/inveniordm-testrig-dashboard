@@ -305,6 +305,21 @@ describe('RunTestsPage', () => {
       'href',
       '/test-cases/7?target=master',
     )
+    expect(screen.queryByRole('link', { name: 'Playwright report' })).not.toBeInTheDocument()
+  })
+
+  it('links the Playwright report of an e2e test', async () => {
+    const report = '/api/runs/u/artifacts/artifacts/e2e/patched_playwright-report/index.html'
+    const artifacts = { playwright_report: report }
+    vi.mocked(useRun).mockReturnValue(
+      queryResult({ ...RUN, packages: [{ ...RUN.packages[0], artifacts }] }),
+    )
+    renderRoute(<RunTestsPage />, { route: `${ROUTE}?test=7`, path: '/runs/:uid/tests' })
+
+    expect(await screen.findByRole('link', { name: 'Playwright report' })).toHaveAttribute(
+      'href',
+      report,
+    )
   })
 
   it('opens the drawer from a shared ?test= link', async () => {

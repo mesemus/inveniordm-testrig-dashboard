@@ -421,6 +421,10 @@ Discord webhooks) come from `ITD_*` environment variables, e.g. via `.env` for l
 another one. It must be a **different origin** than `public_url` (uploaded testrig reports contain HTML/SVG files), and
 the settings are rejected otherwise.
 
+`s3_public_bucket_url` is the browser's URL of the artifacts bucket, if anyone may read its objects. Artifact links
+then point there instead of being presigned. A presigned URL covers one file, so without it a Playwright report opens but
+can't load its videos, screenshots and traces. It must be a different origin than `public_url` too.
+
 **The GitHub token** (`ITD_GITHUB_TOKEN`) is a fine-grained personal access token. Give it repository access to
 **only the runner repos** (every `runner_repository`), with these permissions:
 
